@@ -245,11 +245,12 @@ public final class MulticastUtil {
         }
 
         public List<DiscoveryIncomingMessage> call() throws IOException {
-            final DatagramSocket socket = new DatagramSocket(0, pair.address);
+            final MulticastSocket socket = new MulticastSocket(new InetSocketAddress(pair.address, 0));
 
-            String source = getReadableSocketName(socket.getLocalAddress(), socket.getLocalPort());
-            String target = getReadableSocketName(outPacket.getAddress(), outPacket.getPort());
             try (socket) {
+                socket.setNetworkInterface(pair.networkInterface);
+                String source = getReadableSocketName(socket.getLocalAddress(), socket.getLocalPort());
+                String target = getReadableSocketName(outPacket.getAddress(), outPacket.getPort());
                 List<DiscoveryIncomingMessage> ret = new ArrayList<>();
                 try {
                     socket.setSoTimeout(timeout);
