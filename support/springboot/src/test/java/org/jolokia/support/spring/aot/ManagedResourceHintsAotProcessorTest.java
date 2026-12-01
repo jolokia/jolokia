@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.aot.generate.GeneratedClasses;
 import org.springframework.aot.generate.GeneratedFiles;
+import org.springframework.aot.generate.GeneratedResources;
 import org.springframework.aot.generate.GenerationContext;
 import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.MemberCategory;
@@ -230,6 +231,10 @@ public class ManagedResourceHintsAotProcessorTest {
             throw new UnsupportedOperationException();
         }
 
+        @Override
+        public GeneratedResources getGeneratedResources() {
+            throw new UnsupportedOperationException();
+        }
     }
 
     @ManagedResource
