@@ -111,6 +111,7 @@ public class JolokiaCorsHttpTest {
             assertJolokiaStatus(request(context, "GET", null), 403);
             assertJolokiaStatus(request(context, "GET", "null"), 403);
             assertJolokiaStatus(request(context, "GET", null, "Referer", "http://allowed.example"), 200);
+            assertJolokiaStatus(request(context, "GET", null, "Referer", "http://denied.example"), 403);
         }
     }
 
