@@ -31,9 +31,9 @@
   "devDependencies": {
     "@jest/globals": "^30.5.2",
     "@rollup/plugin-node-resolve": "^16.0.3",
-    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-terser": "^1.0.2",
     "jest": "^30.5.2",
-    "rollup": "^4.62.4"
+    "rollup": "^4.68.9"
   },
   "publishConfig": {
     "access": "public"
