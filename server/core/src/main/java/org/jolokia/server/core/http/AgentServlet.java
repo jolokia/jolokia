@@ -66,7 +66,6 @@ import org.jolokia.server.core.util.MimeTypeUtil;
 import org.jolokia.server.core.util.NetworkUtil;
 import org.jolokia.server.core.util.ProxyHeaderUtil;
 import org.jolokia.server.core.util.SubjectAccess;
-import org.jolokia.server.core.util.SubjectAccessProvider;
 
 /**
  * Agent servlet which connects to a local JMX MBeanServer for
@@ -340,7 +339,7 @@ public class AgentServlet extends HttpServlet {
         }
     }
 
-    // A loghandler using a servlets log facilities
+    // A log handler using a servlets log facilities
     private final class ServletLogHandler implements LogHandler {
 
         private final boolean debug;
@@ -816,6 +815,7 @@ public class AgentServlet extends HttpServlet {
             throw new BadRequestException("Invalid callback name given, which must be a valid javascript function name");
         }
     }
+
     private void sendStreamingResponse(HttpServletResponse pResp, String pCallback, JSONStructure pJson) throws IOException {
         Writer writer = new OutputStreamWriter(pResp.getOutputStream(), StandardCharsets.UTF_8);
         IoUtil.streamResponseAndClose(writer, pJson, pCallback);

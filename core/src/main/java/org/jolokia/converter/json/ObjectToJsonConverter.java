@@ -15,6 +15,7 @@
  */
 package org.jolokia.converter.json;
 
+import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -23,6 +24,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ import org.jolokia.converter.json.simplifier.SimplifierAccessor;
 import org.jolokia.converter.object.Converter;
 import org.jolokia.converter.object.ObjectToObjectConverter;
 import org.jolokia.converter.object.ObjectToOpenTypeConverter;
+import org.jolokia.converter.types.RawData;
 import org.jolokia.core.config.CoreConfiguration;
 import org.jolokia.core.service.serializer.SerializeOptions;
 import org.jolokia.core.service.serializer.ValueFaultHandler;
@@ -84,7 +87,7 @@ public final class ObjectToJsonConverter {
      * Classes of the objects that can be returned directly as proper JSON types and can't be used with
      * extra "path" do return part of the value.
      */
-    public static final Set<Class<?>>JSON_BASIC_TYPES = Set.of(
+    public static final Set<Class<?>> JSON_BASIC_TYPES = Set.of(
         String.class,
         Boolean.TYPE,
         Boolean.class,
@@ -112,8 +115,18 @@ public final class ObjectToJsonConverter {
         Map.entry(Integer.TYPE, Long.class.getName())
     );
 
+    /**
+     * Base types which (when requested) may be sent directly without JSON serialization
+     */
+    public static final Set<Class<?>> RAW_TYPES = Set.of(
+            byte[].class,
+            InputStream.class,
+            RawData.class
+    );
+    private static final Set<Class<?>> CACHE_RAW = new HashSet<>();
+
     // Thread-Local set in order to prevent infinite recursions
-    private final ThreadLocal<ObjectSerializationContext> stackContextLocal = new ThreadLocal<>();
+    final ThreadLocal<ObjectSerializationContext> stackContextLocal = new ThreadLocal<>();
 
     // List of dedicated extractors used for inner values
     private final List<ObjectAccessor> objectAccessors = new ArrayList<>();
@@ -206,6 +219,27 @@ public final class ObjectToJsonConverter {
             pObjectToObjectConverter.setStringConverters(stringConverters);
         }
         objectToObjectConverter = pObjectToObjectConverter;
+    }
+
+    /**
+     * When requested, Jolokia may skip JSON serialization, but only for selected top-level types. For example
+     * beans with {@code byte[]} getters are always serialized to JSON. Only entire values like {@code byte[]}
+     * may be sent directly in HTTP response
+     *
+     * @param pType
+     * @return
+     */
+    public static boolean isRawType(Class<?> pType) {
+        if (CACHE_RAW.contains(pType)) {
+            return true;
+        }
+        for (Class<?> type : RAW_TYPES) {
+            if (type.isAssignableFrom(pType)) {
+                CACHE_RAW.add(pType);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

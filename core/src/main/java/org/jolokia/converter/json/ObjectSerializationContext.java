@@ -118,6 +118,14 @@ class ObjectSerializationContext {
         return options.getValueFaultHandler();
     }
 
+    /**
+     * Whether to use some raw data (byte array, {@link java.io.InputStream}) without serialization.
+     * @return
+     */
+    public boolean rawData() {
+        return options.rawData();
+    }
+
     // =====================================================
     // Tracking methods
 

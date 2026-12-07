@@ -175,6 +175,7 @@
               org.jolokia.converter.json,
               org.jolokia.converter.json.simplifier,
               org.jolokia.converter.object,
+              org.jolokia.converter.types,
               org.jolokia.core.api,
               org.jolokia.core.config,
               org.jolokia.core.service.serializer,

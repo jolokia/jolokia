@@ -130,6 +130,10 @@ public class BeanAccessor implements org.jolokia.converter.json.ObjectAccessor {
                 attr = new AttributeAndMethod(pathPart, null);
             }
             Object attributeValue = extractBeanPropertyValue(pValue, attr, pConverter.getValueFaultHandler());
+            ObjectSerializationContext ctx = pConverter.stackContextLocal.get();
+            if (ctx.rawData() && attributeValue != null && ObjectToJsonConverter.isRawType(attributeValue.getClass())) {
+                return pConverter.extractObject(attributeValue, pPathParts, false);
+            }
             return pConverter.extractObject(attributeValue, pPathParts, pJsonify);
         } else {
             return pJsonify ? objectToJSON(pConverter, pValue, pPathParts) : pValue;

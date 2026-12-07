@@ -96,6 +96,20 @@ public enum ConfigKey {
     SERIALIZE_LONG("serializeLong", true, true, null, String.class),
 
     /**
+     * A request processing parameter. When explicitly set to {@code true},
+     * raw {@code byte[]} or {@link java.io.InputStream} data will not be serialized to JSON.
+     * Instead it'll be sent as binary with {@code Content-Type} either from {@link #MIME_TYPE} param
+     * or defaulting to {@code application/octet-stream}.
+     */
+    RAW_DATA("raw", false, true, Constants.FALSE, Boolean.class),
+
+    /**
+     * When {@link #RAW_DATA} is set to {@code true}, the requester may send a <em>filename</em> to
+     * be used in {@code Content-Disposition} response header.
+     */
+    RAW_DATA_FILENAME("filename", false, true),
+
+    /**
      * Custom restrictor to be used instead of default one
      */
     RESTRICTOR_CLASS("restrictorClass", true, false),
@@ -171,10 +185,13 @@ public enum ConfigKey {
     CALLBACK("callback", false, true, null, String.class),
 
     /**
-     * Mime Type to use for the response value. By default, this is
+     * <p>Mime Type to use for the response value. By default, this is
      * <code>application/json</code>, but it could be useful to return
      * <code>text/plain</code>, too. A request parameter overrides a global
-     * configuration.
+     * configuration.</p>
+     *
+     * <p>If {@link #RAW_DATA} is also specified, any other mimeType can be used
+     * (after validation) as the resulting {@code Content-Type}.</p>
      */
     MIME_TYPE("mimeType", true, true, "application/json", String.class),
 

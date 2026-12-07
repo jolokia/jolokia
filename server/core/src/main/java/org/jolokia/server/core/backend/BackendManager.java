@@ -23,6 +23,7 @@ import javax.management.AttributeNotFoundException;
 import javax.management.JMException;
 import javax.management.JMRuntimeException;
 
+import org.jolokia.converter.json.ObjectToJsonConverter;
 import org.jolokia.server.core.config.ConfigKey;
 import org.jolokia.server.core.request.*;
 import org.jolokia.server.core.service.api.JolokiaContext;
@@ -52,7 +53,7 @@ public class BackendManager {
     private final RequestDispatcher requestDispatcher;
 
     // Hard limits for conversion
-    private final SerializeOptions.Builder convertOptionsBuilder;
+    private final SerializeOptions.Builder templateConvertOptionsBuilder;
 
     private final boolean includeRequestGlobal;
 
@@ -78,7 +79,7 @@ public class BackendManager {
 
         if (pJolokiaCtx != null) {
             // limits
-            convertOptionsBuilder = new SerializeOptions.Builder(
+            templateConvertOptionsBuilder = new SerializeOptions.Builder(
                 getOrDefault(pJolokiaCtx.getConfig(MAX_DEPTH), 0),
                 getOrDefault(pJolokiaCtx.getConfig(MAX_COLLECTION_SIZE), 0),
                 getOrDefault(pJolokiaCtx.getConfig(MAX_OBJECTS), 0)
@@ -86,7 +87,7 @@ public class BackendManager {
             // whether to include the incoming request in the response
             includeRequestGlobal = getOrDefault(pJolokiaCtx.getConfig(INCLUDE_REQUEST), true);
         } else {
-            convertOptionsBuilder = new SerializeOptions.Builder();
+            templateConvertOptionsBuilder = new SerializeOptions.Builder();
             includeRequestGlobal = true;
         }
     }
@@ -179,7 +180,13 @@ public class BackendManager {
         List<String> pathParts = pJmxReq.useReturnValueWithPath() ? pJmxReq.getPathParts() : null;
         SerializeOptions options = getSerializeOptions(pJmxReq);
 
-        Object jsonResult = serializer.serialize(result, pathParts, options);
+        Object jsonResult;
+        if (options.rawData() && result != null && ObjectToJsonConverter.isRawType(result.getClass())) {
+            // pass directly under "value" key until it'll be used to be streamed directly to HTTP response
+            jsonResult = result;
+        } else {
+            jsonResult = serializer.serialize(result, pathParts, options);
+        }
 
         JSONObject jsonObject = new JSONObject();
         jsonObject.put("value", jsonResult);
@@ -249,13 +256,14 @@ public class BackendManager {
      * @return
      */
     private SerializeOptions getSerializeOptions(JolokiaRequest pJmxReq) {
-        return convertOptionsBuilder
+        return new SerializeOptions.Builder(templateConvertOptionsBuilder)
             .maxDepth(pJmxReq.getParameterAsInt(ConfigKey.MAX_DEPTH))
             .maxCollectionSize(pJmxReq.getParameterAsInt(ConfigKey.MAX_COLLECTION_SIZE))
             .maxObjects(pJmxReq.getParameterAsInt(ConfigKey.MAX_OBJECTS))
             .serializeLong(pJmxReq.getParameter(ConfigKey.SERIALIZE_LONG))
             .faultHandler(pJmxReq.getValueFaultHandler())
             .useAttributeFilter(pJmxReq.getPathParts() != null)
+            .rawData(pJmxReq.getParameterAsBool(ConfigKey.RAW_DATA))
             .build();
     }
 
