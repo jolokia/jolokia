@@ -1138,7 +1138,7 @@
     <!-- A version used in documentation -->
     <currentStableVersion>2.6.5</currentStableVersion>
     <!-- Jolokia protocol version -->
-    <protocolVersion>8.2</protocolVersion>
+    <protocolVersion>8.3</protocolVersion>
 
     <!--
       Versions are specified in one place, so updates can be discovered with single command:
