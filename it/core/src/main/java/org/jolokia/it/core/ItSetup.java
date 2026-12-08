@@ -124,7 +124,7 @@ public class ItSetup {
 
             // Other MBeans
             boolean isWebsphere = checkForClass("com.ibm.websphere.management.AdminServiceFactory");
-            ret.add(registerMBean(pServer,new OperationChecking(JOLOKIA_IT_DOMAIN),isWebsphere ? null : pDomain + ":type=operation"));
+            ret.add(registerMBean(pServer, new OperationChecking(JOLOKIA_IT_DOMAIN), isWebsphere ? null : pDomain + ":type=operation"));
             ret.add(registerMBean(pServer, new AttributeChecking(JOLOKIA_IT_DOMAIN), isWebsphere ? null : pDomain + ":type=attribute"));
             // MXBean
             if (hasMxBeanSupport()) {
@@ -135,6 +135,9 @@ public class ItSetup {
 
             // Chat MBean used for notifications
             ret.add(registerMBean(pServer, new Chat(), pDomain + ":type=Chat"));
+
+            // raw data MBean
+            ret.add(registerMBean(pServer, new RawDataAttributes(new RawDataAttributes(null)), pDomain + ":type=raw"));
         } catch (Exception exp) {
             throw new RuntimeException("Error",exp);
         }
@@ -166,6 +169,10 @@ public class ItSetup {
 
     public String getOperationMBean() {
         return JOLOKIA_IT_DOMAIN + ":type=operation";
+    }
+
+    public String getRawMBean() {
+        return JOLOKIA_IT_DOMAIN + ":type=raw";
     }
 
     public String getMxBean() {

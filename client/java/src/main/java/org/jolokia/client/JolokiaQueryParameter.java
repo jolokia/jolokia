@@ -83,7 +83,10 @@ public enum JolokiaQueryParameter {
     CANONICAL_NAMING("canonicalNaming"),
 
     /**
-     * Mime type to use. Should be {@code text/plain} or (default) {@code application/json}.
+     * <p>Mime type to use. Should be {@code text/plain} or (default) {@code application/json}.</p>
+     *
+     * <p>If {@link #RAW_DATA} is also specified, any other mimeType can be used
+     * (after validation) as the resulting {@code Content-Type}.</p>
      */
     MIME_TYPE("mimeType"),
 
@@ -131,7 +134,21 @@ public enum JolokiaQueryParameter {
      * A request parameter for {@code list} operation, which tells Jolokia to add information about
      * {@link javax.management.openmbean.OpenType} used by an attribute, method argument or return value.
      */
-    OPEN_TYPES("openTypes");
+    OPEN_TYPES("openTypes"),
+
+    /**
+     * When explicitly set to {@code true},
+     * raw {@code byte[]} or {@link java.io.InputStream} data will not be serialized to JSON.
+     * Instead it'll be sent as binary with {@code Content-Type} either from {@link #MIME_TYPE} param
+     * or defaulting to {@code application/octet-stream}.
+     */
+    RAW_DATA("raw"),
+
+    /**
+     * When {@link #RAW_DATA} is set to {@code true}, the requester may send a <em>filename</em> to
+     * be used in {@code Content-Disposition} response header.
+     */
+    RAW_DATA_FILENAME("filename");
 
     private final String param;
 

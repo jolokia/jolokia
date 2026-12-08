@@ -15,6 +15,7 @@
  */
 package org.jolokia.client;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -59,11 +60,34 @@ public class HttpUtil {
      *
      * @param body
      * @param charset
+     * @param raw
+     * @return
+     */
+    public static JSONStructure parseJsonResponse(InputStream body, Charset charset, boolean raw) throws ParseException, IOException {
+        if (raw) {
+            JSONObject result = new JSONObject();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            body.transferTo(bos);
+            result.put("value", bos.toByteArray());
+            // always 200 here, otherwise this method wouldn't be called at all
+            result.put("status", 200);
+            return result;
+        } else {
+            JSONParser parser = new JSONParser();
+            return (JSONStructure) parser.parse(new InputStreamReader(body, charset));
+        }
+    }
+
+    /**
+     * Parse the JSON data available in the passed {@link InputStream}. It is the responsibility of the caller
+     * to close this stream.
+     *
+     * @param body
+     * @param charset
      * @return
      */
     public static JSONStructure parseJsonResponse(InputStream body, Charset charset) throws ParseException, IOException {
-        JSONParser parser = new JSONParser();
-        return (JSONStructure) parser.parse(new InputStreamReader(body, charset));
+        return parseJsonResponse(body, charset, false);
     }
 
     /**

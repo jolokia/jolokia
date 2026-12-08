@@ -15,6 +15,8 @@
  */
 package org.jolokia.server.core.http;
 
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -41,6 +43,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jolokia.converter.json.ObjectToJsonConverter;
+import org.jolokia.converter.types.RawData;
+import org.jolokia.json.JSONObject;
 import org.jolokia.json.JSONStructure;
 import org.jolokia.server.core.config.ConfigExtractor;
 import org.jolokia.server.core.config.ConfigKey;
@@ -51,6 +56,7 @@ import org.jolokia.server.core.http.security.FetchMetadata;
 import org.jolokia.server.core.request.BadRequestException;
 import org.jolokia.server.core.request.EmptyResponseException;
 import org.jolokia.server.core.request.HttpSecurityException;
+import org.jolokia.server.core.request.ProcessingParameters;
 import org.jolokia.server.core.restrictor.RestrictorFactory;
 import org.jolokia.server.core.service.JolokiaServiceManagerFactory;
 import org.jolokia.server.core.service.api.AgentDetails;
@@ -65,6 +71,7 @@ import org.jolokia.server.core.util.IoUtil;
 import org.jolokia.server.core.util.MimeTypeUtil;
 import org.jolokia.server.core.util.NetworkUtil;
 import org.jolokia.server.core.util.ProxyHeaderUtil;
+import org.jolokia.server.core.util.StringUtil;
 import org.jolokia.server.core.util.SubjectAccess;
 
 /**
@@ -451,6 +458,12 @@ public class AgentServlet extends HttpServlet {
         JSONStructure json;
         int returnCode = HttpServletResponse.SC_OK;
 
+        ProcessingParameters processingParameters = null;
+        boolean rawResponse = false;
+        // mimeType for sending raw response. JSON is sent only with application/json or text/plain
+        String mimeTypeForRaw = null;
+        String dispositionFileName = null;
+
         boolean corsPreflight = false;
         try {
             String pathInfo = pReq.getPathInfo();
@@ -462,6 +475,29 @@ public class AgentServlet extends HttpServlet {
             // context path (or context path with trailing slash)
             if (!acceptLegacyURLs && "POST".equalsIgnoreCase(pReq.getMethod()) && !(pathInfo == null || pathInfo.isEmpty() || "/".equals(pathInfo))) {
                 throw new BadRequestException("POST requests should be sent to root Jolokia URL");
+            }
+
+            if (pReqHandler != null) {
+                // true for POST and GET. May throw BadRequestException for early HTTP 400.
+                Map<String, String[]> parameterMap = getParameterMap(pReq);
+                if (parameterMap == null) {
+                    parameterMap = Collections.emptyMap();
+                }
+                processingParameters = requestHandler.getProcessingParameter(parameterMap);
+                rawResponse = processingParameters.getAsBoolean(ConfigKey.RAW_DATA);
+                String[] mimeValue = parameterMap.get(ConfigKey.MIME_TYPE.getKeyValue());
+                mimeTypeForRaw = mimeValue != null && mimeValue.length > 0 ? mimeValue[0] : null;
+                if (mimeTypeForRaw == null || mimeTypeForRaw.trim().isEmpty()) {
+                    mimeTypeForRaw = "application/octet-stream";
+                }
+                if (!MimeTypeUtil.isValidRawMimeType(mimeTypeForRaw)) {
+                    // super careful with user-provided parameters
+                    throw new BadRequestException("Invalid MIME type");
+                }
+                dispositionFileName = processingParameters.get(ConfigKey.RAW_DATA_FILENAME);
+                if (dispositionFileName != null && !StringUtil.isFileNameValidForContentDisposition(dispositionFileName)) {
+                    throw new BadRequestException("Invalid file name");
+                }
             }
 
             // Set back channel - for notification handling
@@ -517,7 +553,7 @@ public class AgentServlet extends HttpServlet {
             // Dispatch for the proper HTTP request method - the returned JSON object may be a proper Jolokia JSON
             // response or error Jolokia JSON response
             if (pReqHandler != null) {
-                json = pReqHandler.handleRequest(pReq);
+                json = pReqHandler.handleRequest(pReq, processingParameters);
             } else {
                 if (disableCors) {
                     throw new BadRequestException("HTTP Method OPTIONS is not supported (CORS is disabled in Jolokia).");
@@ -544,6 +580,8 @@ public class AgentServlet extends HttpServlet {
             // handle exception not handled by org.jolokia.server.core.http.HttpRequestHandler()
             // so for example should not be JMX exceptions
             json = requestHandler.handleThrowable(exp);
+            // error JSONs are always serialized
+            rawResponse = false;
             if (exp instanceof HttpSecurityException hse) {
                 // Historically, Jolokia was returning HTTP 200 even if the response had status=403.
                 // We could change it in the future.
@@ -564,6 +602,24 @@ public class AgentServlet extends HttpServlet {
                 sendInternalServerError(pResp, new Exception("Internal Server Error (no JSON response)"));
             }
         } else {
+            if (rawResponse && json instanceof JSONObject wrapper) {
+                Object rawData = wrapper.get("value");
+                if (rawData != null && ObjectToJsonConverter.isRawType(rawData.getClass())) {
+                    sendRawResponse(pResp, pReq, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
+                    return;
+                } else {
+                    // we wasted a lot of cycles to get the response, the client want's it raw, but the value
+                    // is not supported to be streamed as raw data by Jolokia...
+                    // We'll return Jolokia error JSON that uses status:400, with HTTP 200 code. This is
+                    // fine in Jolokia protocol when everything roughly is ok and we can process the request.
+                    // Here we simply can't have raw serialization. We just need to send special header, so the
+                    // caller knows to actually parse JSON error response
+                    json = requestHandler.getErrorJSON(400, new BadRequestException("Can't stream the response as raw data"), null);
+                    pResp.setHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
+                    sendResponse(pResp, pReq, json, 200);
+                    return;
+                }
+            }
             sendResponse(pResp, pReq, json, returnCode);
         }
     }
@@ -702,12 +758,14 @@ public class AgentServlet extends HttpServlet {
          * response
          *
          * @param pReq incoming {@link HttpServletRequest}
+         * @param pParameters parsed query parameters
          * @return the JSON representation for the answer
          * @throws IOException if reading input stream fails - so it doesn't have to be sender's fault
          * @throws BadRequestException if there's a parsing error or parameter processing error (always sender's fault)
          * @throws EmptyResponseException if the connection should not be closed (only for notifications)
          */
-        JSONStructure handleRequest(HttpServletRequest pReq) throws IOException, BadRequestException, EmptyResponseException;
+        JSONStructure handleRequest(HttpServletRequest pReq, ProcessingParameters pParameters)
+                throws IOException, BadRequestException, EmptyResponseException;
     }
 
     /**
@@ -717,8 +775,8 @@ public class AgentServlet extends HttpServlet {
     private ServletRequestHandler newGetHttpRequestHandler() {
         return new ServletRequestHandler() {
             @Override
-            public JSONStructure handleRequest(HttpServletRequest pReq) throws BadRequestException, EmptyResponseException {
-                return requestHandler.handleGetRequest(pReq.getRequestURI(), pReq.getPathInfo(), getParameterMap(pReq));
+            public JSONStructure handleRequest(HttpServletRequest pReq, ProcessingParameters pParameters) throws BadRequestException, EmptyResponseException {
+                return requestHandler.handleGetRequest(pReq.getRequestURI(), pReq.getPathInfo(), pParameters);
             }
         };
     }
@@ -730,7 +788,8 @@ public class AgentServlet extends HttpServlet {
     private ServletRequestHandler newPostHttpRequestHandler() {
         return new ServletRequestHandler() {
             @Override
-            public JSONStructure handleRequest(HttpServletRequest pReq) throws IOException, BadRequestException, EmptyResponseException {
+            public JSONStructure handleRequest(HttpServletRequest pReq, ProcessingParameters pParameters)
+                    throws IOException, BadRequestException, EmptyResponseException {
                 String contentType = pReq.getContentType();
                 String encoding = pReq.getCharacterEncoding();
                 InputStream is = pReq.getInputStream();
@@ -749,7 +808,7 @@ public class AgentServlet extends HttpServlet {
                     }
                 }
 
-                return requestHandler.handlePostRequest(pReq.getRequestURI(), is, encoding, getParameterMap(pReq));
+                return requestHandler.handlePostRequest(pReq.getRequestURI(), is, encoding, pParameters);
             }
         };
     }
@@ -806,6 +865,33 @@ public class AgentServlet extends HttpServlet {
             pResp.setContentLength(-1);
         } else {
             sendStreamingResponse(pResp, callback, pJson);
+        }
+    }
+
+    private void sendRawResponse(HttpServletResponse pResp, HttpServletRequest pReq, Object rawData, int returnCode,
+                                 String mimeType, String dispositionFileName) throws IOException {
+        // all 3 cases handled
+        pResp.setContentType(mimeType);
+        if (dispositionFileName != null) {
+            pResp.setHeader("Content-Disposition", "attachment; filename=\"" + dispositionFileName + "\"");
+        }
+        if (rawData instanceof byte[] array) {
+            pResp.setContentLength(array.length);
+            try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
+                new ByteArrayInputStream(array).transferTo(out);
+            }
+        } else if (rawData instanceof InputStream stream) {
+            try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
+                stream.transferTo(out);
+            }
+        } else if (rawData instanceof RawData raw) {
+            long len = raw.length();
+            if (len >= 0) {
+                pResp.setContentLength((int) len);
+            }
+            try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
+                raw.writeTo(out);
+            }
         }
     }
 

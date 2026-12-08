@@ -133,6 +133,10 @@ public class JSONWriter {
                 }
             }
             writer.write(']');
+        } else {
+            // not much we can do by throwing an exception - when streaming a JSON response we can't change
+            // status code, add headers or change the body
+            writer.write(String.format("{\".error\":true,\"error\":\"Can't serialize %s\"}", value.getClass().getName()));
         }
     }
 

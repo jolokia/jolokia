@@ -58,6 +58,20 @@ public class ProcessingParameters {
     }
 
     /**
+     * Get a boolean processing parameter
+     * @param pKey
+     * @return
+     */
+    public boolean getAsBoolean(ConfigKey pKey) {
+        String value = params.get(pKey);
+        if (value != null) {
+            return Boolean.parseBoolean(value);
+        } else {
+            return Boolean.parseBoolean(pKey.getDefaultValue());
+        }
+    }
+
+    /**
      * Merge in a configuration and return a ProcessingParameters object representing
      * the merged values
      *

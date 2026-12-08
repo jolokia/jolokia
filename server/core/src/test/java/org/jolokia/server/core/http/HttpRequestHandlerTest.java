@@ -168,7 +168,7 @@ public class HttpRequestHandlerTest {
     @Test
     public void get() throws Exception {
         prepareDispatcher(JolokiaReadRequest.class);
-        JSONObject response = (JSONObject) handler.handleGetRequest("/jolokia", HttpTestUtil.VERSION_GET_REQUEST, null);
+        JSONObject response = (JSONObject) handler.handleGetRequest("/jolokia", HttpTestUtil.VERSION_GET_REQUEST, (Map<String, String[]>) null);
         verifyDispatcher(response);
     }
 
@@ -176,7 +176,7 @@ public class HttpRequestHandlerTest {
     public void getWithDoubleSlashes() throws Exception {
         prepareDispatcher(new String[] { "bla:type=s/lash/", "attribute" });
         JSONObject response = (JSONObject) handler.handleGetRequest("/read/bla%3Atype%3Ds!/lash!//attribute",
-                                                                    "/read/bla:type=s!/lash!/Ok", null);
+                                                                    "/read/bla:type=s!/lash!/Ok", (Map<String, String[]>) null);
         verifyDispatcher(response);
     }
 
@@ -184,7 +184,7 @@ public class HttpRequestHandlerTest {
     public void singlePost() throws Exception {
         prepareDispatcher();
         InputStream is = HttpTestUtil.createServletInputStream(HttpTestUtil.VERSION_POST_REQUEST);
-        JSONObject response = (JSONObject) handler.handlePostRequest("/jolokia", is, "utf-8", null);
+        JSONObject response = (JSONObject) handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
         verifyDispatcher(response);
     }
 
@@ -192,7 +192,7 @@ public class HttpRequestHandlerTest {
     public void doublePost() throws Exception {
         prepareDispatcher(2, JolokiaReadRequest.class);
         InputStream is = HttpTestUtil.createServletInputStream("[" + HttpTestUtil.VERSION_POST_REQUEST + "," + HttpTestUtil.VERSION_POST_REQUEST + "]");
-        JSONArray response = (JSONArray) handler.handlePostRequest("/jolokia", is, "utf-8", null);
+        JSONArray response = (JSONArray) handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
         verifyDispatcher(2, response);
     }
 
@@ -258,7 +258,7 @@ public class HttpRequestHandlerTest {
         //replay(backend);
         init();
         InputStream is = HttpTestUtil.createServletInputStream("{ bla;");
-        handler.handlePostRequest("/jolokia", is, "utf-8", null);
+        handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
     }
 
     @Test(expectedExceptions = BadRequestException.class)
@@ -266,7 +266,7 @@ public class HttpRequestHandlerTest {
         //replay(backend);
         init();
         InputStream is = HttpTestUtil.createServletInputStream("12");
-        handler.handlePostRequest("/jolokia", is, "utf-8", null);
+        handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
     }
 
     @Test
@@ -297,7 +297,7 @@ public class HttpRequestHandlerTest {
             expect(requestHandler.handleRequest(EasyMock.anyObject(), EasyMock.anyObject())).andThrow(e);
             replay(requestHandler, log);
             JSONObject resp = (JSONObject) handler.handleGetRequest("/jolokia",
-                "/read/java.lang:type=Memory/HeapMemoryUsage", null);
+                "/read/java.lang:type=Memory/HeapMemoryUsage", (Map<String, String[]>) null);
             assertEquals(resp.get("status"), exceptions[i + 1]);
 
             resp = handler.handleThrowable(e);

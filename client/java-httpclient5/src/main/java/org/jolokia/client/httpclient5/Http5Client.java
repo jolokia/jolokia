@@ -38,6 +38,7 @@ import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ConnectionRequestTimeoutException;
 import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpHost;
@@ -56,6 +57,7 @@ import org.jolokia.client.request.HttpMethod;
 import org.jolokia.client.request.JolokiaRequest;
 import org.jolokia.client.response.JolokiaResponse;
 import org.jolokia.client.spi.HttpClientSpi;
+import org.jolokia.converter.types.RawData;
 import org.jolokia.json.JSONArray;
 import org.jolokia.json.JSONObject;
 import org.jolokia.json.JSONStructure;
@@ -98,7 +100,8 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        return execute(httpRequest, pRequest, pRequest.getType().getValue());
+        boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        return execute(httpRequest, pRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -107,7 +110,7 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk");
+        return execute(httpRequest, null, "bulk", false);
     }
 
     @Override
@@ -211,9 +214,10 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
      * @param httpRequest
      * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
+     * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType) throws JolokiaException {
+    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType, boolean raw) throws JolokiaException {
         HttpClientContext httpContext = null;
         Credentials credentials = credentialsProvider.getCredentials(targetAuthScope, null);
         if (credentials instanceof UsernamePasswordCredentials basicAuth) {
@@ -223,6 +227,8 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
                 .preemptiveBasicAuth(jolokiaHost, basicAuth)
                 .build();
         }
+
+        final boolean[] expectRaw = { raw };
 
         HttpClientResponseHandler<ProcessedResponse> responseHandler = new HttpClientResponseHandler<>() {
             @Override
@@ -236,8 +242,13 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
                     } else {
                         encoding = Charset.forName(contentEncoding);
                     }
+                    Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+                    if (invalidRawResponse != null && invalidRawResponse.getValue().equals("1")) {
+                        // Expect error JSON, so deserialize properly
+                        expectRaw[0] = false;
+                    }
                     if (entity != null && entity.getContent() != null) {
-                        JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding);
+                        JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding, expectRaw[0]);
                         return new ProcessedResponse(response, json, null, response.getCode());
                     }
                     // nothing to parse, but no exception...

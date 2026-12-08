@@ -89,17 +89,17 @@ public class HttpRequestHandler extends BaseRequestHandler {
      *
      * @param pUri          URI leading to this request
      * @param pPathInfo     path of the request
-     * @param pParameterMap parameters of the GET request
+     * @param pParameters   parameters of the GET request
      * @return the JSON response
      * @throws BadRequestException if there's a parsing error or parameter processing error (always sender's fault)
      * @throws EmptyResponseException if the connection should not be closed (only for notifications)
      */
-    public JSONStructure handleGetRequest(String pUri, String pPathInfo, Map<String, String[]> pParameterMap)
+    public JSONStructure handleGetRequest(String pUri, String pPathInfo, ProcessingParameters pParameters)
             throws EmptyResponseException, BadRequestException {
         String pathInfo = extractPathInfo(pUri, pPathInfo);
 
         JolokiaRequest jmxReq =
-            JolokiaRequestFactory.createGetRequest(pathInfo, getProcessingParameter(pParameterMap));
+            JolokiaRequestFactory.createGetRequest(pathInfo, pParameters);
 
         if (jolokiaCtx.isDebug()) {
             jolokiaCtx.debug("URI: " + pUri);
@@ -109,29 +109,33 @@ public class HttpRequestHandler extends BaseRequestHandler {
         return executeRequest(jmxReq);
     }
 
+    public JSONStructure handleGetRequest(String pUri, String pPathInfo, Map<String, String[]> pParameterMap)
+            throws EmptyResponseException, BadRequestException {
+        return handleGetRequest(pUri, pPathInfo, getProcessingParameter(pParameterMap));
+    }
+
     /**
      * Handle the input stream as given by a POST request
      *
      * @param pUri          URI leading to this request
      * @param pInputStream  input stream of the post request
      * @param pEncoding     optional encoding for the stream. If null, the default encoding is used
-     * @param pParameterMap additional processing parameters
+     * @param pParameters   additional processing parameters
      * @return the JSON object containing the json results for one or more {@link JolokiaRequest} contained
      * within the answer.
      * @throws IOException if reading from the input stream fails - so it doesn't have to be sender's fault
      * @throws BadRequestException if there's a parsing error or parameter processing error (always sender's fault)
      * @throws EmptyResponseException if the connection should not be closed (only for notifications)
      */
-    public JSONStructure handlePostRequest(String pUri, InputStream pInputStream, String pEncoding, Map<String, String[]> pParameterMap)
+    public JSONStructure handlePostRequest(String pUri, InputStream pInputStream, String pEncoding, ProcessingParameters pParameters)
             throws IOException, BadRequestException, EmptyResponseException {
         if (jolokiaCtx.isDebug()) {
             jolokiaCtx.debug("URI: " + pUri);
         }
 
-        ProcessingParameters parameters = getProcessingParameter(pParameterMap);
         Object jsonRequest = extractJsonRequest(pInputStream, pEncoding);
         if (jsonRequest instanceof JSONArray) {
-            List<JolokiaRequest> jolokiaRequests = JolokiaRequestFactory.createPostRequests((JSONArray) jsonRequest, parameters);
+            List<JolokiaRequest> jolokiaRequests = JolokiaRequestFactory.createPostRequests((JSONArray) jsonRequest, pParameters);
 
             JSONArray responseList = new JSONArray(jolokiaRequests.size());
             for (JolokiaRequest jmxReq : jolokiaRequests) {
@@ -144,11 +148,16 @@ public class HttpRequestHandler extends BaseRequestHandler {
             }
             return responseList;
         } else if (jsonRequest instanceof JSONObject) {
-            JolokiaRequest jmxReq = JolokiaRequestFactory.createPostRequest((JSONObject) jsonRequest, parameters);
+            JolokiaRequest jmxReq = JolokiaRequestFactory.createPostRequest((JSONObject) jsonRequest, pParameters);
             return executeRequest(jmxReq);
         } else {
             throw new BadRequestException("Invalid JSON Request. Expected Object or Array");
         }
+    }
+
+    public JSONStructure handlePostRequest(String pUri, InputStream pInputStream, String pEncoding, Map<String, String[]> pParameterMap)
+            throws IOException, BadRequestException, EmptyResponseException {
+        return handlePostRequest(pUri, pInputStream, pEncoding, getProcessingParameter(pParameterMap));
     }
 
     /**

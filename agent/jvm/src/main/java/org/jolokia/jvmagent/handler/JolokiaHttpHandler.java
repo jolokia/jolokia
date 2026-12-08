@@ -15,6 +15,8 @@
  */
 package org.jolokia.jvmagent.handler;
 
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -40,6 +42,9 @@ import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpsExchange;
+import org.jolokia.converter.json.ObjectToJsonConverter;
+import org.jolokia.converter.types.RawData;
+import org.jolokia.json.JSONObject;
 import org.jolokia.jvmagent.ParsedUri;
 import org.jolokia.jvmagent.security.CorsFilter;
 import org.jolokia.server.core.config.ConfigKey;
@@ -49,6 +54,7 @@ import org.jolokia.server.core.http.security.FetchMetadata;
 import org.jolokia.server.core.request.BadRequestException;
 import org.jolokia.server.core.request.EmptyResponseException;
 import org.jolokia.server.core.request.HttpSecurityException;
+import org.jolokia.server.core.request.ProcessingParameters;
 import org.jolokia.server.core.service.api.JolokiaContext;
 import org.jolokia.server.core.service.api.Restrictor;
 import org.jolokia.server.core.util.ContentTypeAndCharset;
@@ -56,8 +62,8 @@ import org.jolokia.server.core.util.IoUtil;
 import org.jolokia.server.core.util.MimeTypeUtil;
 import org.jolokia.json.JSONStructure;
 import org.jolokia.server.core.util.ProxyHeaderUtil;
+import org.jolokia.server.core.util.StringUtil;
 import org.jolokia.server.core.util.SubjectAccess;
-import org.jolokia.server.core.util.SubjectAccessProvider;
 
 /**
  * HttpHandler for handling a Jolokia request
@@ -198,8 +204,32 @@ public class JolokiaHttpHandler implements HttpHandler {
         URI uri = pExchange.getRequestURI();
         ParsedUri parsedUri = new ParsedUri(uri, contextPath);
 
+        ProcessingParameters processingParameters = null;
+        boolean rawResponse = false;
+        // mimeType for sending raw response. JSON is sent only with application/json or text/plain
+        String mimeTypeForRaw = null;
+        String dispositionFileName = null;
+
         try {
             // no need to check for non-GET "config", as these are rejected by org.jolokia.jvmagent.security.ConfigEndpoint
+
+            // handle requests for raw responses
+            Map<String, String[]> parameterMap = parsedUri.getParameterMap();
+            processingParameters = requestHandler.getProcessingParameter(parameterMap);
+            rawResponse = processingParameters.getAsBoolean(ConfigKey.RAW_DATA);
+            String[] mimeValue = parameterMap.get(ConfigKey.MIME_TYPE.getKeyValue());
+            mimeTypeForRaw = mimeValue != null && mimeValue.length > 0 ? mimeValue[0] : null;
+            if (mimeTypeForRaw == null || mimeTypeForRaw.trim().isEmpty()) {
+                mimeTypeForRaw = "application/octet-stream";
+            }
+            if (!MimeTypeUtil.isValidRawMimeType(mimeTypeForRaw)) {
+                // super careful with user-provided parameters
+                throw new BadRequestException("Invalid MIME type");
+            }
+            dispositionFileName = processingParameters.get(ConfigKey.RAW_DATA_FILENAME);
+            if (dispositionFileName != null && !StringUtil.isFileNameValidForContentDisposition(dispositionFileName)) {
+                throw new BadRequestException("Invalid file name");
+            }
 
             // Set back channel - for notification handling
             prepareBackChannel(pExchange);
@@ -237,10 +267,10 @@ public class JolokiaHttpHandler implements HttpHandler {
             String method = pExchange.getRequestMethod();
             if ("GET".equalsIgnoreCase(method)) {
                 setHeaders(pExchange);
-                json = executeGetRequest(parsedUri);
+                json = executeGetRequest(parsedUri, processingParameters);
             } else if ("POST".equalsIgnoreCase(method)) {
                 setHeaders(pExchange);
-                json = executePostRequest(parsedUri, pExchange);
+                json = executePostRequest(parsedUri, processingParameters, pExchange);
             } else if ("OPTIONS".equalsIgnoreCase(method)) {
                 throw new BadRequestException("HTTP Method OPTIONS is supported only for CORS preflight requests.");
             } else {
@@ -265,6 +295,8 @@ public class JolokiaHttpHandler implements HttpHandler {
             // handle exception not handled by org.jolokia.server.core.http.HttpRequestHandler()
             // so for example should not be JMX exceptions
             json = requestHandler.handleThrowable(exp);
+            // error JSONs are always serialized
+            rawResponse = false;
             if (exp instanceof HttpSecurityException hse) {
                 // Historically, Jolokia was returning HTTP 200 even if the response had status=403.
                 // We could change it in the future.
@@ -277,6 +309,24 @@ public class JolokiaHttpHandler implements HttpHandler {
         if (json == null) {
             sendInternalServerError(pExchange, new Exception("Internal Server Error (no JSON response)"));
         } else {
+            if (rawResponse && json instanceof JSONObject wrapper) {
+                Object rawData = wrapper.get("value");
+                if (rawData != null && ObjectToJsonConverter.isRawType(rawData.getClass())) {
+                    sendRawResponse(pExchange, parsedUri, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
+                    return;
+                } else {
+                    // we wasted a lot of cycles to get the response, the client want's it raw, but the value
+                    // is not supported to be streamed as raw data by Jolokia...
+                    // We'll return Jolokia error JSON that uses status:400, with HTTP 200 code. This is
+                    // fine in Jolokia protocol when everything roughly is ok and we can process the request.
+                    // Here we simply can't have raw serialization. We just need to send special header, so the
+                    // caller knows to actually parse JSON error response
+                    json = requestHandler.getErrorJSON(400, new BadRequestException("Can't stream the response as raw data"), null);
+                    pExchange.getResponseHeaders().set(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
+                    sendResponse(pExchange, parsedUri, json, 200);
+                    return;
+                }
+            }
             sendResponse(pExchange, parsedUri, json, returnCode);
         }
     }
@@ -312,25 +362,27 @@ public class JolokiaHttpHandler implements HttpHandler {
      * Handle a GET request, where all the parameters come from the URI/headers
      *
      * @param parsedUri
+     * @param parameters
      * @return
      * @throws EmptyResponseException
      * @throws BadRequestException
      */
-    private JSONStructure executeGetRequest(ParsedUri parsedUri) throws EmptyResponseException, BadRequestException {
-        return requestHandler.handleGetRequest(parsedUri.getUri().toString(), parsedUri.getPathInfo(), parsedUri.getParameterMap());
+    private JSONStructure executeGetRequest(ParsedUri parsedUri, ProcessingParameters parameters) throws EmptyResponseException, BadRequestException {
+        return requestHandler.handleGetRequest(parsedUri.getUri().toString(), parsedUri.getPathInfo(), parameters);
     }
 
     /**
      * Handle a POST request, where the incoming data should also be read from the HTTP request body
      *
      * @param pUri
+     * @param parameters
      * @param pExchange
      * @return
      * @throws IOException
      * @throws EmptyResponseException
      * @throws BadRequestException
      */
-    private JSONStructure executePostRequest(ParsedUri pUri, HttpExchange pExchange) throws IOException, EmptyResponseException, BadRequestException {
+    private JSONStructure executePostRequest(ParsedUri pUri, ProcessingParameters parameters, HttpExchange pExchange) throws IOException, EmptyResponseException, BadRequestException {
         // for POST requests we really should not expect _any_ path info - the endpoint should be precisely the
         // context path (or context path with trailing slash)
         if (!acceptLegacyURLs && !pUri.getPathInfo().isEmpty()) {
@@ -357,7 +409,7 @@ public class JolokiaHttpHandler implements HttpHandler {
         }
 
         InputStream is = pExchange.getRequestBody();
-        return requestHandler.handlePostRequest(pUri.toString(), is, encoding, pUri.getParameterMap());
+        return requestHandler.handlePostRequest(pUri.toString(), is, encoding, parameters);
     }
 
     /**
@@ -480,6 +532,50 @@ public class JolokiaHttpHandler implements HttpHandler {
         String callback = pParsedUri.getParameter(ConfigKey.CALLBACK.getKeyValue());
         IoUtil.streamResponseAndClose(writer, pJson, callback != null && MimeTypeUtil.isValidCallback(callback) ? callback : null);
         pExchange.getResponseBody().close();
+    }
+
+    private void sendRawResponse(HttpExchange pExchange, ParsedUri pParsedUri, Object rawData, int httpCode,
+                                 String mimeType, String dispositionFileName) throws IOException {
+        Headers headers = pExchange.getResponseHeaders();
+        // all 3 cases handled
+        headers.set("Content-Type", mimeType);
+        headers.add("Connection", "close");
+        if (dispositionFileName != null) {
+            headers.set("Content-Disposition", "attachment; filename=\"" + dispositionFileName + "\"");
+        }
+        if (rawData instanceof byte[] array) {
+            if (array.length == 0) {
+                pExchange.sendResponseHeaders(httpCode, -1);
+                pExchange.getResponseBody().close();
+            } else {
+                pExchange.sendResponseHeaders(httpCode, array.length);
+                try (BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+                    new ByteArrayInputStream(array).transferTo(out);
+                }
+            }
+        } else if (rawData instanceof InputStream stream) {
+            pExchange.sendResponseHeaders(httpCode, 0);
+            try (BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+                stream.transferTo(out);
+            }
+        } else if (rawData instanceof RawData raw) {
+            long len = raw.length();
+            if (len > 0) {
+                pExchange.sendResponseHeaders(httpCode, len);
+            } else if (len == 0) {
+                // no response
+                pExchange.sendResponseHeaders(httpCode, -1);
+            } else {
+                // chunked
+                pExchange.sendResponseHeaders(httpCode, 0);
+            }
+            if (len != 0) {
+                // known or chunked. Not empty
+                try (BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+                    raw.writeTo(out);
+                }
+            }
+        }
     }
 
     private void sendAllJSON(HttpExchange pExchange, ParsedUri pParsedUri, JSONStructure pJson) throws IOException {

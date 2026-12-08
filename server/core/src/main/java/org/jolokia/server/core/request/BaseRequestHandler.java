@@ -111,8 +111,13 @@ public abstract class BaseRequestHandler {
         //  + maxObjects
         //  + mimeType
         //  + p
+        //  + raw
+        //  + filename
         //  + serializeException
         //  + serializeLong
+
+        String rawValue = config.get(ConfigKey.RAW_DATA);
+        boolean raw = Boolean.parseBoolean(rawValue);
         for (Map.Entry<ConfigKey, String> e : config.entrySet()) {
             ConfigKey key = e.getKey();
             String value = e.getValue();
@@ -147,7 +152,7 @@ public abstract class BaseRequestHandler {
                     if (!("number".equals(v) || "string".equals(v))) {
                         throw new BadRequestException("Invalid value of " + ConfigKey.SERIALIZE_LONG.getKeyValue() + " parameter");
                     }
-                } else if (key == ConfigKey.MIME_TYPE) {
+                } else if (key == ConfigKey.MIME_TYPE && !raw) {
                     String v = value.trim().toLowerCase();
                     boolean ok = false;
                     for (String accepted : MimeTypeUtil.ACCEPTED_MIME_TYPES) {
@@ -304,7 +309,7 @@ public abstract class BaseRequestHandler {
      * @param pJmxReq    request from where to get processing options
      * @return the json representation
      */
-    protected JSONObject getErrorJSON(int pErrorCode, Throwable pExp, JolokiaRequest pJmxReq) {
+    public JSONObject getErrorJSON(int pErrorCode, Throwable pExp, JolokiaRequest pJmxReq) {
         if (jolokiaCtx.isDebug()) {
             jolokiaCtx.error("Error " + pErrorCode, pExp);
         }

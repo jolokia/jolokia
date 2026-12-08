@@ -51,6 +51,7 @@ import org.jolokia.client.request.HttpMethod;
 import org.jolokia.client.request.JolokiaRequest;
 import org.jolokia.client.response.JolokiaResponse;
 import org.jolokia.client.spi.HttpClientSpi;
+import org.jolokia.converter.types.RawData;
 import org.jolokia.json.JSONArray;
 import org.jolokia.json.JSONObject;
 import org.jolokia.json.JSONStructure;
@@ -85,7 +86,8 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        return execute(httpRequest, pRequest, pRequest.getType().getValue());
+        boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        return execute(httpRequest, pRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -94,7 +96,7 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk");
+        return execute(httpRequest, null, "bulk", false);
     }
 
     @Override
@@ -198,9 +200,10 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
      * @param httpRequest
      * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
+     * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType) throws JolokiaException {
+    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType, boolean raw) throws JolokiaException {
         try {
             HttpResponse response = client.execute(httpRequest);
             StatusLine statusLine = response.getStatusLine();
@@ -221,7 +224,12 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
                     } else {
                         encoding = Charset.forName(contentEncoding.getValue());
                     }
-                    return HttpUtil.parseJsonResponse(entity.getContent(), encoding);
+                    Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+                    if (invalidRawResponse != null && invalidRawResponse.getValue().equals("1")) {
+                        // Expect error JSON, so deserialize properly
+                        raw = false;
+                    }
+                    return HttpUtil.parseJsonResponse(entity.getContent(), encoding, raw);
                 } catch (ParseException e) {
                     // JSON parsing error - convert to Jolokia exception
                     String errorType = e.getClass().getName();

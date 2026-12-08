@@ -212,7 +212,7 @@ public class JolokiaClientTest {
 
         final ByteArrayInputStream bis = new ByteArrayInputStream(jsonResp.getBytes());
         expect(response.statusCode()).andReturn(200);
-        expect(response.headers()).andReturn(HttpHeaders.of(Collections.emptyMap(), (n, v) -> true));
+        expect(response.headers()).andReturn(HttpHeaders.of(Collections.emptyMap(), (n, v) -> true)).anyTimes();
         expect(response.body()).andReturn(bis).anyTimes();
 
         replay(client, response);

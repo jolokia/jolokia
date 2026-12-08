@@ -31,6 +31,12 @@ import java.io.OutputStream;
 public interface RawData extends Closeable {
 
     /**
+     * A header value to be sent when the response can't really be sent as raw data. Useful for Jolokia
+     * clients that need to know if everything is returned as expected.
+     */
+    String JOLOKIA_RAW_RESPONSE_INVALID = "X-jolokia-raw-response-invalid";
+
+    /**
      * Returns the length of raw data. Easy for byte arrays, but for unknown data (like {@link java.io.InputStream},
      * negative value may be returned to use HTTP chunked encoding.
      *
