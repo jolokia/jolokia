@@ -66,9 +66,13 @@ public class HttpUtil {
     public static JSONStructure parseJsonResponse(InputStream body, Charset charset, boolean raw) throws ParseException, IOException {
         if (raw) {
             JSONObject result = new JSONObject();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            body.transferTo(bos);
-            result.put("value", bos.toByteArray());
+            if (body != null) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                body.transferTo(bos);
+                result.put("value", bos.toByteArray());
+            } else {
+                result.put("value", null);
+            }
             // always 200 here, otherwise this method wouldn't be called at all
             result.put("status", 200);
             return result;

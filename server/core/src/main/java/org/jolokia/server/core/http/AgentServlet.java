@@ -604,7 +604,9 @@ public class AgentServlet extends HttpServlet {
         } else {
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
-                if (rawData != null && ObjectToJsonConverter.isRawType(rawData.getClass())) {
+                if (rawData == null || ObjectToJsonConverter.isRawType(rawData.getClass())) {
+                    // optionally we can send null value (without checking its type) to be received as null byte[]
+                    // array by Jolokia client
                     sendRawResponse(pResp, pReq, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
                     return;
                 } else {
@@ -892,6 +894,10 @@ public class AgentServlet extends HttpServlet {
             try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
                 raw.writeTo(out);
             }
+        } else if (rawData == null) {
+            pResp.setHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL, "1");
+            pResp.setContentLength(0);
+            pResp.getOutputStream().close();
         }
     }
 

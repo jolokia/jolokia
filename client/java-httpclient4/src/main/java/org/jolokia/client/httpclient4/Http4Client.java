@@ -229,7 +229,13 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
                         // Expect error JSON, so deserialize properly
                         raw = false;
                     }
-                    return HttpUtil.parseJsonResponse(entity.getContent(), encoding, raw);
+                    Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+                    if (nullRawResponse != null && nullRawResponse.getValue().equals("1")) {
+                        // special treatment of null byte[] response from JMX attribute or operation
+                        return HttpUtil.parseJsonResponse(null, null, raw);
+                    } else {
+                        return HttpUtil.parseJsonResponse(entity.getContent(), encoding, raw);
+                    }
                 } catch (ParseException e) {
                     // JSON parsing error - convert to Jolokia exception
                     String errorType = e.getClass().getName();

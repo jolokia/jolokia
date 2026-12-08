@@ -37,6 +37,12 @@ public interface RawData extends Closeable {
     String JOLOKIA_RAW_RESPONSE_INVALID = "X-jolokia-raw-response-invalid";
 
     /**
+     * A header that allows to distinguish between empty byte array and null byte array when receiving
+     * raw responses from Jolokia
+     */
+    String JOLOKIA_RAW_RESPONSE_NULL = "X-jolokia-raw-response-null";
+
+    /**
      * Returns the length of raw data. Easy for byte arrays, but for unknown data (like {@link java.io.InputStream},
      * negative value may be returned to use HTTP chunked encoding.
      *

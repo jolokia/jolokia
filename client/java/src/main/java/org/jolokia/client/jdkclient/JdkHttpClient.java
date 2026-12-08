@@ -261,7 +261,13 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
                         // Expect error JSON, so deserialize properly
                         raw = false;
                     }
-                    return HttpUtil.parseJsonResponse(body, Charset.forName(encoding.get()), raw);
+                    Optional<String> nullRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+                    if (nullRawResponse.orElse("0").equals("1")) {
+                        // special treatment of null byte[] response from JMX attribute or operation
+                        return HttpUtil.parseJsonResponse(null, null, raw);
+                    } else {
+                        return HttpUtil.parseJsonResponse(body, Charset.forName(encoding.get()), raw);
+                    }
                 } catch (ParseException e) {
                     // JSON parsing error - convert to Jolokia exception
                     String errorType = e.getClass().getName();

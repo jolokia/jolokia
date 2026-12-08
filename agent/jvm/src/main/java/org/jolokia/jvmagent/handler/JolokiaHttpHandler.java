@@ -311,7 +311,7 @@ public class JolokiaHttpHandler implements HttpHandler {
         } else {
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
-                if (rawData != null && ObjectToJsonConverter.isRawType(rawData.getClass())) {
+                if (rawData == null || ObjectToJsonConverter.isRawType(rawData.getClass())) {
                     sendRawResponse(pExchange, parsedUri, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
                     return;
                 } else {
@@ -575,6 +575,10 @@ public class JolokiaHttpHandler implements HttpHandler {
                     raw.writeTo(out);
                 }
             }
+        } else {
+            headers.set(RawData.JOLOKIA_RAW_RESPONSE_NULL, "1");
+            pExchange.sendResponseHeaders(httpCode, -1);
+            pExchange.getResponseBody().close();
         }
     }
 

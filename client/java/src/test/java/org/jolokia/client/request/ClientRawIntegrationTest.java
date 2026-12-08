@@ -66,6 +66,22 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
     }
 
     @Test
+    public void readEmptyByteArray() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "EmptyByteArray");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] array = res.getValue();
+        assertEquals(array.length, 0);
+    }
+
+    @Test
+    public void readNullByteArray() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "NullEmptyByteArray");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] array = res.getValue();
+        assertNull(array);
+    }
+
+    @Test
     public void readInputStream() throws MalformedObjectNameException, JolokiaException {
         JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "InputStream");
         JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));

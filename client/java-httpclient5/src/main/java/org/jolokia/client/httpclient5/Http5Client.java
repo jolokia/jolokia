@@ -247,9 +247,16 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
                         // Expect error JSON, so deserialize properly
                         expectRaw[0] = false;
                     }
-                    if (entity != null && entity.getContent() != null) {
-                        JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding, expectRaw[0]);
+                    Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+                    if (nullRawResponse != null && nullRawResponse.getValue().equals("1")) {
+                        // special treatment of null byte[] response from JMX attribute or operation
+                        JSONStructure json = HttpUtil.parseJsonResponse(null, null, expectRaw[0]);
                         return new ProcessedResponse(response, json, null, response.getCode());
+                    } else {
+                        if (entity != null && entity.getContent() != null) {
+                            JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding, expectRaw[0]);
+                            return new ProcessedResponse(response, json, null, response.getCode());
+                        }
                     }
                     // nothing to parse, but no exception...
                     return new ProcessedResponse(response, null, null, response.getCode());

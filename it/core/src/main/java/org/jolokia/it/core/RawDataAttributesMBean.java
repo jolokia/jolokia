@@ -26,6 +26,10 @@ public interface RawDataAttributesMBean {
 
     byte[] getByteArray();
 
+    byte[] getEmptyByteArray();
+
+    byte[] getNullByteArray();
+
     InputStream getInputStream();
 
     RawData getRawData();
