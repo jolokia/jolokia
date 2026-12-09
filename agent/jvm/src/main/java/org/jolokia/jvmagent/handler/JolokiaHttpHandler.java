@@ -204,8 +204,8 @@ public class JolokiaHttpHandler implements HttpHandler {
         URI uri = pExchange.getRequestURI();
         ParsedUri parsedUri = new ParsedUri(uri, contextPath);
 
-        ProcessingParameters processingParameters = null;
-        boolean rawResponse = false;
+        ProcessingParameters processingParameters;
+        boolean rawResponse;
         // mimeType for sending raw response. JSON is sent only with application/json or text/plain
         String mimeTypeForRaw = null;
         String dispositionFileName = null;
@@ -312,8 +312,7 @@ public class JolokiaHttpHandler implements HttpHandler {
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
                 if (rawData == null || ObjectToJsonConverter.isRawType(rawData.getClass())) {
-                    sendRawResponse(pExchange, parsedUri, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
-                    return;
+                    sendRawResponse(pExchange, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
                 } else {
                     // we wasted a lot of cycles to get the response, the client want's it raw, but the value
                     // is not supported to be streamed as raw data by Jolokia...
@@ -324,8 +323,8 @@ public class JolokiaHttpHandler implements HttpHandler {
                     json = requestHandler.getErrorJSON(400, new BadRequestException("Can't stream the response as raw data"), null);
                     pExchange.getResponseHeaders().set(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
                     sendResponse(pExchange, parsedUri, json, 200);
-                    return;
                 }
+                return;
             }
             sendResponse(pExchange, parsedUri, json, returnCode);
         }
@@ -534,7 +533,7 @@ public class JolokiaHttpHandler implements HttpHandler {
         pExchange.getResponseBody().close();
     }
 
-    private void sendRawResponse(HttpExchange pExchange, ParsedUri pParsedUri, Object rawData, int httpCode,
+    private void sendRawResponse(HttpExchange pExchange, Object rawData, int httpCode,
                                  String mimeType, String dispositionFileName) throws IOException {
         Headers headers = pExchange.getResponseHeaders();
         // all 3 cases handled

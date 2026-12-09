@@ -55,7 +55,7 @@ public final class SerializeOptions {
 
     // whether the top-level data (byte[], InputStream, RawData) should be kept as-is to be sent
     // as octet stream in HTTP response
-    private boolean rawData = false;
+    private final boolean rawData;
 
     // Use a builder to construct this object
     private SerializeOptions(int pMaxDepth, int pMaxCollectionSize, int pMaxObjects, String pSerializeLong,
@@ -167,9 +167,13 @@ public final class SerializeOptions {
             faultHandler = ValueFaultHandler.THROWING_VALUE_FAULT_HANDLER;
         }
 
-        @SuppressWarnings("CopyConstructorMissesField")
         public Builder(Builder templateBuilder) {
             this(templateBuilder.hardMaxDepth, templateBuilder.hardMaxCollectionSize, templateBuilder.hardMaxObjects);
+            this.maxDepth = 0;
+            this.maxCollectionSize = 0;
+            this.maxObjects = 0;
+            this.useAttributeFilter = false;
+            this.rawData = false;
         }
 
         /**

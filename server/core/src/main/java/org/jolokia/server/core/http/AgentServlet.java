@@ -607,7 +607,7 @@ public class AgentServlet extends HttpServlet {
                 if (rawData == null || ObjectToJsonConverter.isRawType(rawData.getClass())) {
                     // optionally we can send null value (without checking its type) to be received as null byte[]
                     // array by Jolokia client
-                    sendRawResponse(pResp, pReq, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
+                    sendRawResponse(pResp, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
                     return;
                 } else {
                     // we wasted a lot of cycles to get the response, the client want's it raw, but the value
@@ -870,10 +870,11 @@ public class AgentServlet extends HttpServlet {
         }
     }
 
-    private void sendRawResponse(HttpServletResponse pResp, HttpServletRequest pReq, Object rawData, int returnCode,
+    private void sendRawResponse(HttpServletResponse pResp, Object rawData, int httpCode,
                                  String mimeType, String dispositionFileName) throws IOException {
         // all 3 cases handled
         pResp.setContentType(mimeType);
+        pResp.setStatus(httpCode);
         if (dispositionFileName != null) {
             pResp.setHeader("Content-Disposition", "attachment; filename=\"" + dispositionFileName + "\"");
         }

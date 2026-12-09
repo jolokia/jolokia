@@ -19,8 +19,7 @@ import java.util.Properties;
 
 import org.testng.annotations.Test;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
+import static org.testng.Assert.*;
 
 public class StringUtilTest {
 
@@ -88,6 +87,25 @@ public class StringUtilTest {
         props.setProperty("jolokia.what", "universe");
         assertEquals(StringUtil.resolvePlaceholders("Hello ${jolokia.what}!"), "Hello world!");
         assertEquals(StringUtil.resolvePlaceholders("Hello ${jolokia.what}!", props, System.getenv()), "Hello universe!");
+    }
+
+    @Test
+    public void fileNames() {
+        assertFalse(StringUtil.isFileNameValidForContentDisposition(""));
+        assertTrue(StringUtil.isFileNameValidForContentDisposition("x"));
+        assertTrue(StringUtil.isFileNameValidForContentDisposition("x.der"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("con.txt"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("con"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("AUX"));
+
+        assertTrue(StringUtil.isFileNameValidForContentDisposition("data.dat"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition(".data.dat"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("d..ata.dat"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("/etc/passwd"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("etc/passwd"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("../passwd"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("./passwd"));
+        assertFalse(StringUtil.isFileNameValidForContentDisposition("."));
     }
 
 }

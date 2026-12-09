@@ -42,6 +42,7 @@ public class RawDataAttributes implements RawDataAttributesMBean {
 
     @Override
     public byte[] getNullByteArray() {
+        // different from byte[0]
         return null;
     }
 

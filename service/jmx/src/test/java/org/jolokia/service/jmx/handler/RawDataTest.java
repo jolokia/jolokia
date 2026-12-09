@@ -134,7 +134,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .attribute("InputStream").build();
 
         // no converter for (ByteArray)InputStream
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -144,7 +144,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .operation("returnInputStream").build();
 
         // no converter for (ByteArray)InputStream
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test
@@ -173,7 +173,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .attribute("RawData").build();
 
         // no converter for org.jolokia.converter.types.ByteArrayData
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -183,7 +183,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .operation("returnRawData").build();
 
         // no converter for org.jolokia.converter.types.ByteArrayData
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test
@@ -213,7 +213,7 @@ public class RawDataTest extends BaseHandlerTest {
 
         // no converter for entire org.jolokia.converter.types.ByteArrayData (and parent
         // org.jolokia.converter.types.RawData) which on purpose doesn't have any getters
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -222,7 +222,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .option(ConfigKey.RAW_DATA, "false")
                 .operation("returnInnerReadData").build();
 
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -232,7 +232,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .attribute("InnerReadData").build();
 
         // still can't get raw data
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -242,7 +242,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .operation("returnInnerReadData").build();
 
         // still can't get raw data
-        JSONObject result = backendManager.handleRequest(req);
+        backendManager.handleRequest(req);
     }
 
 

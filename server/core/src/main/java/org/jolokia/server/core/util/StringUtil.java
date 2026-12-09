@@ -154,23 +154,17 @@ public final class StringUtil {
      * @return
      */
     public static boolean isFileNameValidForContentDisposition(String fileName) {
-        if (fileName == null || fileName.trim().isEmpty() || fileName.length() > 128) {
+        if (fileName == null || fileName.trim().isEmpty() || fileName.length() > 128 || fileName.contains("..")) {
             return false;
         }
-        if (fileName.contains("..")) {
-            // make scanners happy
-            return false;
-        }
+
         for (int i = 0; i < fileName.length(); i++) {
             char c = fileName.charAt(i);
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
-                continue;
+            boolean digitOrAlpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+            boolean nonInitialOther = i > 0 && FILENAME_OTHER_CHARACTERS.indexOf(c) != -1;
+            if (!(digitOrAlpha || nonInitialOther)) {
+                return false;
             }
-            if (i > 0 && FILENAME_OTHER_CHARACTERS.indexOf(c) != -1) {
-                // can't start with or be one of the other characters
-                continue;
-            }
-            return false;
         }
         int dot = fileName.indexOf('.');
         String baseName = (dot == -1 ? fileName : fileName.substring(0, dot)).toUpperCase(Locale.ROOT);

@@ -41,6 +41,7 @@ public class ByteArrayData implements RawData {
 
     @Override
     public void close() throws IOException {
+        // no need to close ByteArrayInputStream
     }
 
 }

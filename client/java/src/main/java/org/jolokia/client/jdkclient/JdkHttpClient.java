@@ -81,7 +81,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
         HttpRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
         boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
-        return execute(httpRequest, pRequest, pRequest.getType().getValue(), raw);
+        return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -91,7 +91,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
         // JDK HTTP request from bulk Jolokia request
         HttpRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk", false);
+        return execute(httpRequest, "bulk", false);
     }
 
     @Override
@@ -231,12 +231,11 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
      * Private method that sends already prepared {@link HttpRequest HTTP requests}.
      *
      * @param httpRequest
-     * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
      * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType, boolean raw) throws JolokiaException {
+    private JSONStructure execute(HttpRequest httpRequest, String requestType, boolean raw) throws JolokiaException {
         // Response to be handled/returned as InputStream
         HttpResponse.BodyHandler<InputStream> responseHandler = HttpResponse.BodyHandlers.ofInputStream();
         try {
@@ -252,21 +251,17 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
             InputStream stream = response.body();
             if (stream != null) {
                 try (InputStream body = stream) {
-                    Optional<String> encoding = response.headers().firstValue("Content-Encoding");
-                    if (encoding.isEmpty()) {
-                        encoding = Optional.of((config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset()).name());
-                    }
+                    String encoding = determineEncoding(response);
                     Optional<String> invalidRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
-                    if (invalidRawResponse.orElse("0").equals("1")) {
+                    if (isRawResponseInvalid(response)) {
                         // Expect error JSON, so deserialize properly
                         raw = false;
                     }
-                    Optional<String> nullRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_NULL);
-                    if (nullRawResponse.orElse("0").equals("1")) {
+                    if (isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
                         return HttpUtil.parseJsonResponse(null, null, raw);
                     } else {
-                        return HttpUtil.parseJsonResponse(body, Charset.forName(encoding.get()), raw);
+                        return HttpUtil.parseJsonResponse(body, Charset.forName(encoding), raw);
                     }
                 } catch (ParseException e) {
                     // JSON parsing error - convert to Jolokia exception
@@ -296,6 +291,21 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
             Thread.currentThread().interrupt();
             throw new JolokiaException("Interrupted while sending " + requestType + " Jolokia request", e);
         }
+    }
+
+    private String determineEncoding(HttpResponse<InputStream> response) {
+        Optional<String> encoding = response.headers().firstValue("Content-Encoding");
+        return encoding.orElseGet(() -> (config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset()).name());
+    }
+
+    private boolean isRawResponseInvalid(HttpResponse<InputStream> response) {
+        Optional<String> invalidRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+        return invalidRawResponse.orElse("0").equals("1");
+    }
+
+    private boolean isRawResponseNull(HttpResponse<InputStream> response) {
+        Optional<String> nullRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+        return nullRawResponse.orElse("0").equals("1");
     }
 
 }

@@ -89,37 +89,37 @@ public class MimeTypeUtil {
         // we don't allow parameters, so ';' is invalid
         // https://datatracker.ietf.org/doc/html/rfc822#section-3.3
         // https://datatracker.ietf.org/doc/html/rfc6838#section-4.2 - a bit more strict, only [a-zA-Z0-9._+-]
+
+        // check type
         for (int i = 0; i < slash; i++) {
-            char c = pRequestMimeType.charAt(i);
-            if ((int) c >= 48 && (int) c <= 57) {
-                // DIGIT
-                continue;
+            if (!isDigitOrAlpha(pRequestMimeType.charAt(i))) {
+                return false;
             }
-            if ((int) c >= 65 && (int) c <= 90 || (int) c >= 97 && (int) c <= 122) {
-                // ALPHA
-                continue;
-            }
-            return false;
         }
+        // check subtype
         for (int i = slash + 1; i < slash + 1 + sLen; i++) {
             char c = pRequestMimeType.charAt(i);
-            if ((int) c >= 48 && (int) c <= 57) {
-                // DIGIT
+            if (i > slash + 1 && (c == '.' || c == '-' || c == '_' || c == '+')) {
                 continue;
             }
-            if ((int) c >= 65 && (int) c <= 90 || (int) c >= 97 && (int) c <= 122) {
-                // ALPHA
-                continue;
+            if (!isDigitOrAlpha(c)) {
+                return false;
             }
-            if (i > slash + 1) {
-                if (c == '.' || c == '-' || c == '_' || c == '+') {
-                    continue;
-                }
-            }
-            return false;
         }
 
         return true;
+    }
+
+    private static boolean isDigitOrAlpha(char c) {
+        if (c >= '0' && c <= '9') {
+            // DIGIT
+            return true;
+        }
+        if (c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
+            // ALPHA
+            return true;
+        }
+        return false;
     }
 
     /**

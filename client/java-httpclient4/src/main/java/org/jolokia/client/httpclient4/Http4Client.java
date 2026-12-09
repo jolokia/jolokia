@@ -87,7 +87,7 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
         boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
-        return execute(httpRequest, pRequest, pRequest.getType().getValue(), raw);
+        return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -96,7 +96,7 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk", false);
+        return execute(httpRequest, "bulk", false);
     }
 
     @Override
@@ -198,12 +198,11 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
      * Private method that sends already prepared {@link HttpRequest HTTP requests}.
      *
      * @param httpRequest
-     * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
      * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType, boolean raw) throws JolokiaException {
+    private JSONStructure execute(HttpUriRequest httpRequest, String requestType, boolean raw) throws JolokiaException {
         try {
             HttpResponse response = client.execute(httpRequest);
             StatusLine statusLine = response.getStatusLine();
@@ -217,20 +216,12 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
             HttpEntity entity = response.getEntity();
             if (entity != null) {
                 try {
-                    Charset encoding;
-                    Header contentEncoding = entity.getContentEncoding();
-                    if (contentEncoding == null) {
-                        encoding = config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset();
-                    } else {
-                        encoding = Charset.forName(contentEncoding.getValue());
-                    }
-                    Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
-                    if (invalidRawResponse != null && invalidRawResponse.getValue().equals("1")) {
-                        // Expect error JSON, so deserialize properly
+                    Charset encoding = determineEncoding(entity);
+                    if (isRawResponseInvalid(response)) {
+                        // Expect error JSON instead of binary data, so deserialize properly
                         raw = false;
                     }
-                    Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
-                    if (nullRawResponse != null && nullRawResponse.getValue().equals("1")) {
+                    if (isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
                         return HttpUtil.parseJsonResponse(null, null, raw);
                     } else {
@@ -258,6 +249,27 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
             String msg = "I/O exception when processing " + requestType + " request to " + jolokiaAgentUrl + ": " + e.getMessage();
             throw new JolokiaException(msg, e);
         }
+    }
+
+    private Charset determineEncoding(HttpEntity entity) {
+        Charset encoding;
+        Header contentEncoding = entity.getContentEncoding();
+        if (contentEncoding == null) {
+            encoding = config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset();
+        } else {
+            encoding = Charset.forName(contentEncoding.getValue());
+        }
+        return encoding;
+    }
+
+    private boolean isRawResponseInvalid(HttpResponse response) {
+        Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+        return invalidRawResponse != null && invalidRawResponse.getValue().equals("1");
+    }
+
+    private boolean isRawResponseNull(HttpResponse response) {
+        Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+        return nullRawResponse != null && nullRawResponse.getValue().equals("1");
     }
 
 }

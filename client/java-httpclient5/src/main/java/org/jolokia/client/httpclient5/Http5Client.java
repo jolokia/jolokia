@@ -101,7 +101,7 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
         boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
-        return execute(httpRequest, pRequest, pRequest.getType().getValue(), raw);
+        return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -110,7 +110,7 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk", false);
+        return execute(httpRequest, "bulk", false);
     }
 
     @Override
@@ -212,12 +212,11 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
      * Private method that sends already prepared {@link HttpUriRequest HTTP requests}.
      *
      * @param httpRequest
-     * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
      * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType, boolean raw) throws JolokiaException {
+    private JSONStructure execute(HttpUriRequest httpRequest, String requestType, boolean raw) throws JolokiaException {
         HttpClientContext httpContext = null;
         Credentials credentials = credentialsProvider.getCredentials(targetAuthScope, null);
         if (credentials instanceof UsernamePasswordCredentials basicAuth) {
@@ -235,20 +234,13 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             public ProcessedResponse handleResponse(ClassicHttpResponse response) throws IOException {
                 HttpEntity entity = response.getEntity();
                 try {
-                    Charset encoding;
-                    String contentEncoding = entity == null ? null : entity.getContentEncoding();
-                    if (contentEncoding == null) {
-                        encoding = config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset();
-                    } else {
-                        encoding = Charset.forName(contentEncoding);
-                    }
-                    Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
-                    if (invalidRawResponse != null && invalidRawResponse.getValue().equals("1")) {
-                        // Expect error JSON, so deserialize properly
+                    Charset encoding = determineEncoding(entity);
+                    if (isRawResponseInvalid(response)) {
+                        // Expect error JSON instead of binary data, so deserialize properly
                         expectRaw[0] = false;
                     }
                     Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
-                    if (nullRawResponse != null && nullRawResponse.getValue().equals("1")) {
+                    if (isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
                         JSONStructure json = HttpUtil.parseJsonResponse(null, null, expectRaw[0]);
                         return new ProcessedResponse(response, json, null, response.getCode());
@@ -304,6 +296,27 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             String msg = "I/O exception when processing " + requestType + " request to " + jolokiaAgentUrl + ": " + e.getMessage();
             throw new JolokiaException(msg, e);
         }
+    }
+
+    private Charset determineEncoding(HttpEntity entity) {
+        Charset encoding;
+        String contentEncoding = entity == null ? null : entity.getContentEncoding();
+        if (contentEncoding == null) {
+            encoding = config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset();
+        } else {
+            encoding = Charset.forName(contentEncoding);
+        }
+        return encoding;
+    }
+
+    private boolean isRawResponseInvalid(ClassicHttpResponse response) {
+        Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+        return invalidRawResponse != null && invalidRawResponse.getValue().equals("1");
+    }
+
+    private boolean isRawResponseNull(ClassicHttpResponse response) {
+        Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+        return nullRawResponse != null && nullRawResponse.getValue().equals("1");
     }
 
     /**
