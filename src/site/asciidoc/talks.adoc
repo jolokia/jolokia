@@ -1,5 +1,5 @@
 ////
-  Copyright 2009-2023 Roland Huss
+  Copyright 2009-2026 Roland Huss & Jolokia Team
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
@@ -13,6 +13,21 @@
   See the License for the specific language governing permissions and
   limitations under the License.
 ////
+
+== JavaZone 2026
+
+In September 2026, link:https://github.com/skarsaune[Martin Skarsaune,role=externalLink,window=_blank], a long-time Jolokia contributor,
+gave the talk *Talk to me Java!* at link:https://2026.javazone.no[JavaZone 2026,role=externalLink,window=_blank].
+The talk shows how to diagnose running Java processes with Claude Code, an LLM-based coding assistant.
+Along the way it introduces Jolokia and the Jolokia MCP Server as the means to let the LLM talk to the JVM.
+The recording is available on link:https://vimeo.com/1223363059[Vimeo,role=externalLink,window=_blank]:
+
+++++
+<div style="width:560px; margin-left: auto; margin-right: auto;">
+    <iframe src="https://player.vimeo.com/video/1223363059?badge=0" width="560" height="315" frameborder="0" allow="fullscreen; picture-in-picture" allowfullscreen="true"></iframe>
+    <p><a class="externalLink" href="https://vimeo.com/1223363059">Talk to me Java! - Martin Skarsaune</a> on <a class="externalLink" href="https://vimeo.com">Vimeo</a>.</p>
+</div>
+++++
 
 == JayDay 2013
 
