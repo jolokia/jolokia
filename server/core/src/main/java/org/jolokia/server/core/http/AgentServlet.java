@@ -54,6 +54,7 @@ import org.jolokia.server.core.config.StaticConfiguration;
 import org.jolokia.server.core.detector.ServerDetectorLookup;
 import org.jolokia.server.core.http.security.FetchMetadata;
 import org.jolokia.server.core.request.BadRequestException;
+import org.jolokia.server.core.request.BaseRequestHandler;
 import org.jolokia.server.core.request.EmptyResponseException;
 import org.jolokia.server.core.request.HttpSecurityException;
 import org.jolokia.server.core.request.ProcessingParameters;
@@ -477,14 +478,14 @@ public class AgentServlet extends HttpServlet {
                 throw new BadRequestException("POST requests should be sent to root Jolokia URL");
             }
 
-            if (pReqHandler != null) {
-                // true for POST and GET. May throw BadRequestException for early HTTP 400.
-                Map<String, String[]> parameterMap = getParameterMap(pReq);
-                if (parameterMap == null) {
-                    parameterMap = Collections.emptyMap();
-                }
-                processingParameters = requestHandler.getProcessingParameter(parameterMap);
-                rawResponse = processingParameters.getAsBoolean(ConfigKey.RAW_DATA);
+            // true for POST and GET. May throw BadRequestException for early HTTP 400.
+            Map<String, String[]> parameterMap = getParameterMap(pReq);
+            if (parameterMap == null) {
+                parameterMap = Collections.emptyMap();
+            }
+            processingParameters = BaseRequestHandler.getProcessingParameter(jolokiaContext, parameterMap);
+            rawResponse = processingParameters.getAsBoolean(ConfigKey.RAW_DATA);
+            if (rawResponse) {
                 String[] mimeValue = parameterMap.get(ConfigKey.MIME_TYPE.getKeyValue());
                 mimeTypeForRaw = mimeValue != null && mimeValue.length > 0 ? mimeValue[0] : null;
                 if (mimeTypeForRaw == null || mimeTypeForRaw.trim().isEmpty()) {
@@ -527,6 +528,14 @@ public class AgentServlet extends HttpServlet {
                     // we don't care about Access-Control-Request-Method - we'll simply return what we allow
                     // and browser will simply not send the actual request when something doesn't match
                     String requestHeaders = pReq.getHeader("Access-Control-Request-Headers");
+
+                    if (rawResponse) {
+                        if (requestHeaders == null || requestHeaders.trim().isEmpty()) {
+                            requestHeaders = RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
+                        } else {
+                            requestHeaders += RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
+                        }
+                    }
 
                     Map<String, String> responseHeaders =
                             requestHandler.handleCorsPreflightRequest(requestOrigin, requestHeaders);
@@ -602,13 +611,17 @@ public class AgentServlet extends HttpServlet {
                 sendInternalServerError(pResp, new Exception("Internal Server Error (no JSON response)"));
             }
         } else {
+            if (rawResponse && json instanceof JSONObject wrapper && wrapper.containsKey(".error")) {
+                // error response is never raw
+                pResp.setHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
+                rawResponse = false;
+            }
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
                 if (rawData == null || ObjectToJsonConverter.isRawType(rawData.getClass())) {
                     // optionally we can send null value (without checking its type) to be received as null byte[]
                     // array by Jolokia client
                     sendRawResponse(pResp, rawData, returnCode, mimeTypeForRaw, dispositionFileName);
-                    return;
                 } else {
                     // we wasted a lot of cycles to get the response, the client want's it raw, but the value
                     // is not supported to be streamed as raw data by Jolokia...
@@ -616,11 +629,11 @@ public class AgentServlet extends HttpServlet {
                     // fine in Jolokia protocol when everything roughly is ok and we can process the request.
                     // Here we simply can't have raw serialization. We just need to send special header, so the
                     // caller knows to actually parse JSON error response
-                    json = requestHandler.getErrorJSON(400, new BadRequestException("Can't stream the response as raw data"), null);
+                    json = requestHandler.getErrorJSON(400, new IllegalArgumentException("Can't stream the response as raw data"), null);
                     pResp.setHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
                     sendResponse(pResp, pReq, json, 200);
-                    return;
                 }
+                return;
             }
             sendResponse(pResp, pReq, json, returnCode);
         }
@@ -875,24 +888,27 @@ public class AgentServlet extends HttpServlet {
         // all 3 cases handled
         pResp.setContentType(mimeType);
         pResp.setStatus(httpCode);
+        pResp.setHeader("X-Content-Type-Options", "nosniff");
         if (dispositionFileName != null) {
             pResp.setHeader("Content-Disposition", "attachment; filename=\"" + dispositionFileName + "\"");
+        } else {
+            pResp.setHeader("Content-Disposition", "attachment");
         }
         if (rawData instanceof byte[] array) {
-            pResp.setContentLength(array.length);
+            pResp.setContentLengthLong(array.length);
             try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
                 new ByteArrayInputStream(array).transferTo(out);
             }
         } else if (rawData instanceof InputStream stream) {
-            try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
+            try (stream; BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
                 stream.transferTo(out);
             }
         } else if (rawData instanceof RawData raw) {
             long len = raw.length();
             if (len >= 0) {
-                pResp.setContentLength((int) len);
+                pResp.setContentLengthLong(len);
             }
-            try (BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
+            try (raw; BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
                 raw.writeTo(out);
             }
         } else if (rawData == null) {

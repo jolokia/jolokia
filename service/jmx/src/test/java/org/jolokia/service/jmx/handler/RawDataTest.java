@@ -289,7 +289,7 @@ public class RawDataTest extends BaseHandlerTest {
                 .path("byteArray").build();
 
         // Jolokia can serialize inner values even if parent bean can't be serialized as a whole
-        result = backendManager.handleRequest(req);
+        result = backendManager.handleRequest(exec);
 
         assertTrue(result.get("value") instanceof byte[]);
         assertEquals(42L, ((byte[]) result.get("value"))[1]);

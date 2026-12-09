@@ -16,6 +16,8 @@
 package org.jolokia.it.core;
 
 import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
 
 import org.jolokia.converter.types.RawData;
 
@@ -25,6 +27,12 @@ import org.jolokia.converter.types.RawData;
 public interface RawDataAttributesMBean {
 
     byte[] getByteArray();
+
+    byte[][] getByteArray2D();
+
+    List<byte[]> getByteArrayInList();
+
+    Map<String, byte[]> getByteArrayInMap();
 
     byte[] getEmptyByteArray();
 

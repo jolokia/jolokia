@@ -108,7 +108,7 @@ public class BeanAccessor implements org.jolokia.converter.json.ObjectAccessor {
      * cache to grow indefinitely - Jolokia serializes some objects (or object graphs) millions times, but these
      * objects use the same classes.
      */
-    private final Set<Class<?>> CACHE_IGNORED = new HashSet<>();
+    private final Set<Class<?>> CACHE_IGNORED = Collections.synchronizedSet(new HashSet<>());
 
     @Override
     public Class<?> getType() {

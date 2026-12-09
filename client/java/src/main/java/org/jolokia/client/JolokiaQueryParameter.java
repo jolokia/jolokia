@@ -142,13 +142,13 @@ public enum JolokiaQueryParameter {
      * Instead it'll be sent as binary with {@code Content-Type} either from {@link #MIME_TYPE} param
      * or defaulting to {@code application/octet-stream}.
      */
-    RAW_DATA("raw"),
+    RAW_DATA("rawResponse"),
 
     /**
-     * When {@link #RAW_DATA} is set to {@code true}, the requester may send a <em>filename</em> to
+     * When {@link #RAW_DATA} is set to {@code true}, the requester may send a <em>file name</em> to
      * be used in {@code Content-Disposition} response header.
      */
-    RAW_DATA_FILENAME("filename");
+    RAW_DATA_FILENAME("fileName");
 
     private final String param;
 

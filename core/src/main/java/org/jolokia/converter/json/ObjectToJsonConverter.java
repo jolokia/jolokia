@@ -123,7 +123,7 @@ public final class ObjectToJsonConverter {
             InputStream.class,
             RawData.class
     );
-    private static final Set<Class<?>> CACHE_RAW = new HashSet<>();
+    private static final Set<Class<?>> CACHE_RAW = Collections.synchronizedSet(new HashSet<>());
 
     // Thread-Local set in order to prevent infinite recursions
     final ThreadLocal<ObjectSerializationContext> stackContextLocal = new ThreadLocal<>();

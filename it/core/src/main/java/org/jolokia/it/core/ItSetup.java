@@ -137,7 +137,7 @@ public class ItSetup {
             ret.add(registerMBean(pServer, new Chat(), pDomain + ":type=Chat"));
 
             // raw data MBean
-            ret.add(registerMBean(pServer, new RawDataAttributes(new RawDataAttributes(null)), pDomain + ":type=raw"));
+            ret.add(registerMBean(pServer, new RawDataAttributes(new RawDataAttributes(null)), pDomain + ":type=rawAttributes"));
         } catch (Exception exp) {
             throw new RuntimeException("Error",exp);
         }
@@ -172,7 +172,7 @@ public class ItSetup {
     }
 
     public String getRawMBean() {
-        return JOLOKIA_IT_DOMAIN + ":type=raw";
+        return JOLOKIA_IT_DOMAIN + ":type=rawAttributes";
     }
 
     public String getMxBean() {

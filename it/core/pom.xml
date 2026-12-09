@@ -71,6 +71,8 @@
               <!-- JDK -->
               javax.management,
               javax.management.openmbean,
+              <!-- jolokia-core -->
+              org.jolokia.converter.types;version="[2.5,3)",
               <!-- jolokia-support-jmx -->
               org.jolokia.support.jmx;version="[2.5,3)",
               <!-- OSGi Core -->

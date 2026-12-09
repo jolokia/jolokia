@@ -86,6 +86,8 @@
               javax.management,
               javax.management.remote,
               javax.rmi.ssl,
+              <!-- jolokia-core -->
+              org.jolokia.core.util;version="[2.5,3)",
               <!-- jolokia-json -->
               org.jolokia.json;version="[2.5,3)",
               <!-- jolokia-server-core -->

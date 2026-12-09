@@ -181,7 +181,9 @@ public class BackendManager {
         SerializeOptions options = getSerializeOptions(pJmxReq);
 
         Object jsonResult;
-        if (options.rawData() && result != null && ObjectToJsonConverter.isRawType(result.getClass())) {
+        if (options.rawData() && result != null &&
+                (pathParts == null || pathParts.isEmpty()) &&
+                ObjectToJsonConverter.isRawType(result.getClass())) {
             // pass directly under "value" key until it'll be used to be streamed directly to HTTP response
             jsonResult = result;
         } else {

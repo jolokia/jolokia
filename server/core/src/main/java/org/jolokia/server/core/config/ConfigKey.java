@@ -101,13 +101,13 @@ public enum ConfigKey {
      * Instead it'll be sent as binary with {@code Content-Type} either from {@link #MIME_TYPE} param
      * or defaulting to {@code application/octet-stream}.
      */
-    RAW_DATA("raw", false, true, Constants.FALSE, Boolean.class),
+    RAW_DATA("rawResponse", false, true, Constants.FALSE, Boolean.class),
 
     /**
      * When {@link #RAW_DATA} is set to {@code true}, the requester may send a <em>filename</em> to
      * be used in {@code Content-Disposition} response header.
      */
-    RAW_DATA_FILENAME("filename", false, true),
+    RAW_DATA_FILENAME("fileName", false, true),
 
     /**
      * Custom restrictor to be used instead of default one

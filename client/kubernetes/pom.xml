@@ -119,6 +119,7 @@
             <Import-Package>
               <!-- JDK -->
               javax.management.remote,
+              javax.net.ssl,
               <!-- jolokia-json -->
               org.jolokia.json;version="[2.5,3)",
               org.jolokia.json.parser;version="[2.5,3)",
@@ -139,8 +140,12 @@
               io.fabric8.kubernetes.client.dsl,
               io.fabric8.kubernetes.client.dsl.internal,
               io.fabric8.kubernetes.client.http,
+              io.fabric8.kubernetes.client.internal,
+              io.fabric8.kubernetes.client.utils,
               <!-- okhttp (even if it's not OSGi and brings Kotlin runtime...) -->
-              okhttp3
+              okhttp3,
+              <!-- needed after exporting io.fabric8.kubernetes.client.http -->
+              org.slf4j;version="[2.0,3)";resolution:=optional,
             </Import-Package>
             <Export-Package>
               org.jolokia.kubernetes.client,

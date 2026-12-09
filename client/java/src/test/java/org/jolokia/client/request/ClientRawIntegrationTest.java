@@ -47,9 +47,22 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
         JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getAttributeMBean(), "File");
         try {
             jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+            fail("Expected JolokiaRemoteException for a non-raw value");
         } catch (JolokiaRemoteException e) {
             assertEquals(e.getStatus(), 400);
             assertEquals(e.getResponse().get("error"), "Can't stream the response as raw data");
+        }
+    }
+
+    @Test
+    public void readMissingAttribute() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getAttributeMBean(), "UnknownAttribute");
+        try {
+            jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+            fail("Expected JolokiaRemoteException for a non-raw value");
+        } catch (JolokiaRemoteException e) {
+            assertEquals(e.getStatus(), 404);
+            assertEquals(e.getResponse().get("error"), "No such attribute: UnknownAttribute");
         }
     }
 
@@ -66,6 +79,91 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
     }
 
     @Test
+    public void readByteArrayElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArray");
+        req.setPath("0");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "false"));
+        Number firstItem = res.getValue();
+        assertEquals(firstItem, (long) 'h');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
+    public void readByteArray2DElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArray2D");
+        req.setPath("0");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "false"));
+        JSONArray firstWord = res.getValue();
+        assertEquals(firstWord.get(0), (long) 'h');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
+    public void readRawByteArrayElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArray");
+        req.setPath("0");
+        try {
+            jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+            fail("Expected JolokiaRemoteException for a non-raw value");
+        } catch (JolokiaRemoteException e) {
+            assertEquals(e.getStatus(), 400);
+            assertEquals(e.getResponse().get("error"), "Can't stream the response as raw data");
+        }
+    }
+
+    @Test
+    public void readRawByteArray2DElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArray2D");
+        req.setPath("0");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] firstWord = res.getValue();
+        assertEquals(firstWord[0], (byte) 'h');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
+    public void readRawByteArrayInListElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArrayInList");
+        req.setPath("0");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] firstWord = res.getValue();
+        assertEquals(firstWord[0], (byte) 'h');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
+    public void readRawByteArrayInMapElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArrayInMap");
+        req.setPath("WORLD");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] firstWord = res.getValue();
+        assertEquals(firstWord[0], (byte) 'w');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
+    public void readRawByteArrayInTabularAndCompositeData() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getMxBean(), "MapOfArrays");
+        req.setPath("World");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] firstWord = res.getValue();
+        assertEquals(firstWord[0], (byte) 'W');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
     public void readEmptyByteArray() throws MalformedObjectNameException, JolokiaException {
         JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "EmptyByteArray");
         JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
@@ -75,7 +173,7 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
 
     @Test
     public void readNullByteArray() throws MalformedObjectNameException, JolokiaException {
-        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "NullEmptyByteArray");
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "NullByteArray");
         JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
         byte[] array = res.getValue();
         assertNull(array);
@@ -107,7 +205,7 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
 
     @Test
     public void returnNestedInputStream() throws MalformedObjectNameException, JolokiaException {
-        JolokiaExecRequest req = new JolokiaExecRequest(itSetup.getRawMBean(), "returnInputStream", "byteArray");
+        JolokiaExecRequest req = new JolokiaExecRequest(itSetup.getRawMBean(), "returnInputStream");
         JolokiaExecResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
         byte[] array = res.getValue();
         assertEquals(array.length, 6);

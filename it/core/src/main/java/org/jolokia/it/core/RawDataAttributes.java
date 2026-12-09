@@ -18,6 +18,8 @@ package org.jolokia.it.core;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 import org.jolokia.converter.types.ByteArrayData;
 import org.jolokia.converter.types.RawData;
@@ -33,6 +35,28 @@ public class RawDataAttributes implements RawDataAttributesMBean {
     @Override
     public byte[] getByteArray() {
         return "hello!".getBytes(StandardCharsets.US_ASCII);
+    }
+
+    @Override
+    public byte[][] getByteArray2D() {
+        return new byte[][] {
+                "hello".getBytes(StandardCharsets.US_ASCII),
+                "world".getBytes(StandardCharsets.US_ASCII),
+                "!".getBytes(StandardCharsets.US_ASCII)
+        };
+    }
+
+    @Override
+    public List<byte[]> getByteArrayInList() {
+        return List.of("hello".getBytes(StandardCharsets.US_ASCII), "world".getBytes(StandardCharsets.US_ASCII));
+    }
+
+    @Override
+    public Map<String, byte[]> getByteArrayInMap() {
+        return Map.of(
+                "HELLO", "hello".getBytes(StandardCharsets.US_ASCII),
+                "WORLD", "world".getBytes(StandardCharsets.US_ASCII)
+        );
     }
 
     @Override

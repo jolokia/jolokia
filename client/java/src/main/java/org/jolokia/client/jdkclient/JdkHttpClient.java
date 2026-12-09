@@ -80,7 +80,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
         // JDK HTTP request from Jolokia request
         HttpRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        boolean raw = parameters != null && Boolean.parseBoolean(parameters.get(JolokiaQueryParameter.RAW_DATA));
         return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
@@ -257,7 +257,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
                         // Expect error JSON, so deserialize properly
                         raw = false;
                     }
-                    if (isRawResponseNull(response)) {
+                    if (raw && isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
                         return HttpUtil.parseJsonResponse(null, null, raw);
                     } else {

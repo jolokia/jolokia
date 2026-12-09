@@ -201,7 +201,7 @@ public class ListHandler extends AbstractCommandHandler<JolokiaListRequest> {
         );
 
         try {
-            JolokiaListRequest list1 = JolokiaRequestFactory.createGetRequest("list", new ProcessingParameters(Collections.emptyMap()));
+            JolokiaListRequest list1 = JolokiaRequestFactory.createGetRequest("list", new ProcessingParameters());
             JolokiaListRequest list2 = JolokiaRequestFactory.createGetRequest("list", new ProcessingParameters(Map.of(ConfigKey.OPEN_TYPES, "true")));
 
             for (JolokiaListRequest list : Arrays.asList(list1, list2)) {

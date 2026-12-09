@@ -168,7 +168,7 @@ public class HttpRequestHandlerTest {
     @Test
     public void get() throws Exception {
         prepareDispatcher(JolokiaReadRequest.class);
-        JSONObject response = (JSONObject) handler.handleGetRequest("/jolokia", HttpTestUtil.VERSION_GET_REQUEST, (Map<String, String[]>) null);
+        JSONObject response = (JSONObject) handler.handleGetRequest("/jolokia", HttpTestUtil.VERSION_GET_REQUEST, new ProcessingParameters());
         verifyDispatcher(response);
     }
 
@@ -176,7 +176,7 @@ public class HttpRequestHandlerTest {
     public void getWithDoubleSlashes() throws Exception {
         prepareDispatcher(new String[] { "bla:type=s/lash/", "attribute" });
         JSONObject response = (JSONObject) handler.handleGetRequest("/read/bla%3Atype%3Ds!/lash!//attribute",
-                                                                    "/read/bla:type=s!/lash!/Ok", (Map<String, String[]>) null);
+                                                                    "/read/bla:type=s!/lash!/Ok", new ProcessingParameters());
         verifyDispatcher(response);
     }
 
@@ -184,7 +184,7 @@ public class HttpRequestHandlerTest {
     public void singlePost() throws Exception {
         prepareDispatcher();
         InputStream is = HttpTestUtil.createServletInputStream(HttpTestUtil.VERSION_POST_REQUEST);
-        JSONObject response = (JSONObject) handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
+        JSONObject response = (JSONObject) handler.handlePostRequest("/jolokia", is, "utf-8", new ProcessingParameters());
         verifyDispatcher(response);
     }
 
@@ -192,7 +192,7 @@ public class HttpRequestHandlerTest {
     public void doublePost() throws Exception {
         prepareDispatcher(2, JolokiaReadRequest.class);
         InputStream is = HttpTestUtil.createServletInputStream("[" + HttpTestUtil.VERSION_POST_REQUEST + "," + HttpTestUtil.VERSION_POST_REQUEST + "]");
-        JSONArray response = (JSONArray) handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
+        JSONArray response = (JSONArray) handler.handlePostRequest("/jolokia", is, "utf-8", new ProcessingParameters());
         verifyDispatcher(2, response);
     }
 
@@ -258,7 +258,7 @@ public class HttpRequestHandlerTest {
         //replay(backend);
         init();
         InputStream is = HttpTestUtil.createServletInputStream("{ bla;");
-        handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
+        handler.handlePostRequest("/jolokia", is, "utf-8", new ProcessingParameters());
     }
 
     @Test(expectedExceptions = BadRequestException.class)
@@ -266,7 +266,7 @@ public class HttpRequestHandlerTest {
         //replay(backend);
         init();
         InputStream is = HttpTestUtil.createServletInputStream("12");
-        handler.handlePostRequest("/jolokia", is, "utf-8", (Map<String, String[]>) null);
+        handler.handlePostRequest("/jolokia", is, "utf-8", new ProcessingParameters());
     }
 
     @Test
@@ -297,7 +297,7 @@ public class HttpRequestHandlerTest {
             expect(requestHandler.handleRequest(EasyMock.anyObject(), EasyMock.anyObject())).andThrow(e);
             replay(requestHandler, log);
             JSONObject resp = (JSONObject) handler.handleGetRequest("/jolokia",
-                "/read/java.lang:type=Memory/HeapMemoryUsage", (Map<String, String[]>) null);
+                "/read/java.lang:type=Memory/HeapMemoryUsage", new ProcessingParameters());
             assertEquals(resp.get("status"), exceptions[i + 1]);
 
             resp = handler.handleThrowable(e);
@@ -313,7 +313,7 @@ public class HttpRequestHandlerTest {
         input.put(ConfigKey.MAX_DEPTH.getKeyValue(), new String[] { "7" });
         input.put(ConfigKey.LIST_KEYS.getKeyValue(), new String[] { "on" });
         input.put(ConfigKey.INCLUDE_STACKTRACE.getKeyValue(), new String[] { "runtime" });
-        ProcessingParameters parameters = handler.getProcessingParameter(input);
+        ProcessingParameters parameters = BaseRequestHandler.getProcessingParameter(ctx, input);
 
         assertEquals(parameters.get(ConfigKey.MAX_DEPTH), "7");
         assertEquals(parameters.get(ConfigKey.LIST_KEYS), "on");
@@ -327,7 +327,7 @@ public class HttpRequestHandlerTest {
             Map<String, String[]> input = new HashMap<>();
             input.put(ConfigKey.MAX_DEPTH.getKeyValue(), new String[]{"7a"});
             try {
-                handler.getProcessingParameter(input);
+                BaseRequestHandler.getProcessingParameter(ctx, input);
                 fail();
             } catch (BadRequestException e) {
                 assertTrue(e.getMessage().contains(ConfigKey.MAX_DEPTH.getKeyValue()));
@@ -337,7 +337,7 @@ public class HttpRequestHandlerTest {
             Map<String, String[]> input = new HashMap<>();
             input.put(ConfigKey.LIST_KEYS.getKeyValue(), new String[]{"asd"});
             try {
-                handler.getProcessingParameter(input);
+                BaseRequestHandler.getProcessingParameter(ctx, input);
                 fail();
             } catch (BadRequestException e) {
                 assertTrue(e.getMessage().contains(ConfigKey.LIST_KEYS.getKeyValue()));
@@ -347,7 +347,7 @@ public class HttpRequestHandlerTest {
             Map<String, String[]> input = new HashMap<>();
             input.put(ConfigKey.INCLUDE_STACKTRACE.getKeyValue(), new String[]{"!!!"});
             try {
-                handler.getProcessingParameter(input);
+                BaseRequestHandler.getProcessingParameter(ctx, input);
                 fail();
             } catch (BadRequestException e) {
                 assertTrue(e.getMessage().contains(ConfigKey.INCLUDE_STACKTRACE.getKeyValue()));

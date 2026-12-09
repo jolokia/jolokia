@@ -60,7 +60,11 @@ public class ArrayAccessor implements org.jolokia.converter.json.ObjectAccessor 
         if (pathPart != null) {
             return extractArrayElement(pConverter, pArray, pPathParts, pJsonify, pathPart);
         } else {
-            return pJsonify ? arrayToJSON(pConverter, pArray, pPathParts, length) : pArray;
+            ObjectSerializationContext ctx = pConverter.stackContextLocal.get();
+            if (!pJsonify || ctx.rawData()) {
+                return pArray;
+            }
+            return arrayToJSON(pConverter, pArray, pPathParts, length);
         }
     }
 

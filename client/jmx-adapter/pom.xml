@@ -112,7 +112,7 @@
               <!-- jolokia-core -->
               org.jolokia.converter.json;version="[2.5,3)",
               org.jolokia.converter.object;version="[2.5,3)",
-              org.jolokia.converter.types;version="[2.5,3)", <!-- ? -->
+              org.jolokia.converter.types;version="[2.5,3)",
               org.jolokia.core.config;version="[2.5,3)",
               org.jolokia.core.util;version="[2.5,3)",
               <!-- jolokia-client-java -->

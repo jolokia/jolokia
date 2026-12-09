@@ -86,7 +86,7 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        boolean raw = parameters != null && Boolean.parseBoolean(parameters.get(JolokiaQueryParameter.RAW_DATA));
         return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
@@ -221,7 +221,7 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
                         // Expect error JSON instead of binary data, so deserialize properly
                         raw = false;
                     }
-                    if (isRawResponseNull(response)) {
+                    if (raw && isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
                         return HttpUtil.parseJsonResponse(null, null, raw);
                     } else {

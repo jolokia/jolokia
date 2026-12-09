@@ -52,6 +52,7 @@ import org.jolokia.server.core.http.BackChannelHolder;
 import org.jolokia.server.core.http.HttpRequestHandler;
 import org.jolokia.server.core.http.security.FetchMetadata;
 import org.jolokia.server.core.request.BadRequestException;
+import org.jolokia.server.core.request.BaseRequestHandler;
 import org.jolokia.server.core.request.EmptyResponseException;
 import org.jolokia.server.core.request.HttpSecurityException;
 import org.jolokia.server.core.request.ProcessingParameters;
@@ -215,20 +216,22 @@ public class JolokiaHttpHandler implements HttpHandler {
 
             // handle requests for raw responses
             Map<String, String[]> parameterMap = parsedUri.getParameterMap();
-            processingParameters = requestHandler.getProcessingParameter(parameterMap);
+            processingParameters = BaseRequestHandler.getProcessingParameter(jolokiaContext, parameterMap);
             rawResponse = processingParameters.getAsBoolean(ConfigKey.RAW_DATA);
-            String[] mimeValue = parameterMap.get(ConfigKey.MIME_TYPE.getKeyValue());
-            mimeTypeForRaw = mimeValue != null && mimeValue.length > 0 ? mimeValue[0] : null;
-            if (mimeTypeForRaw == null || mimeTypeForRaw.trim().isEmpty()) {
-                mimeTypeForRaw = "application/octet-stream";
-            }
-            if (!MimeTypeUtil.isValidRawMimeType(mimeTypeForRaw)) {
-                // super careful with user-provided parameters
-                throw new BadRequestException("Invalid MIME type");
-            }
-            dispositionFileName = processingParameters.get(ConfigKey.RAW_DATA_FILENAME);
-            if (dispositionFileName != null && !StringUtil.isFileNameValidForContentDisposition(dispositionFileName)) {
-                throw new BadRequestException("Invalid file name");
+            if (rawResponse) {
+                String[] mimeValue = parameterMap.get(ConfigKey.MIME_TYPE.getKeyValue());
+                mimeTypeForRaw = mimeValue != null && mimeValue.length > 0 ? mimeValue[0] : null;
+                if (mimeTypeForRaw == null || mimeTypeForRaw.trim().isEmpty()) {
+                    mimeTypeForRaw = "application/octet-stream";
+                }
+                if (!MimeTypeUtil.isValidRawMimeType(mimeTypeForRaw)) {
+                    // super careful with user-provided parameters
+                    throw new BadRequestException("Invalid MIME type");
+                }
+                dispositionFileName = processingParameters.get(ConfigKey.RAW_DATA_FILENAME);
+                if (dispositionFileName != null && !StringUtil.isFileNameValidForContentDisposition(dispositionFileName)) {
+                    throw new BadRequestException("Invalid file name");
+                }
             }
 
             // Set back channel - for notification handling
@@ -256,7 +259,7 @@ public class JolokiaHttpHandler implements HttpHandler {
             Boolean corsPreflight = CorsFilter.corsPreflight.get();
             CorsFilter.corsPreflight.remove();
             if (corsPreflight != null && corsPreflight) {
-                handleCorsPreflightRequest(pExchange);
+                handleCorsPreflightRequest(pExchange, rawResponse);
                 return;
             }
 
@@ -309,6 +312,11 @@ public class JolokiaHttpHandler implements HttpHandler {
         if (json == null) {
             sendInternalServerError(pExchange, new Exception("Internal Server Error (no JSON response)"));
         } else {
+            if (rawResponse && json instanceof JSONObject wrapper && wrapper.containsKey(".error")) {
+                // error response is never raw
+                pExchange.getResponseHeaders().set(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
+                rawResponse = false;
+            }
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
                 if (rawData == null || ObjectToJsonConverter.isRawType(rawData.getClass())) {
@@ -320,7 +328,7 @@ public class JolokiaHttpHandler implements HttpHandler {
                     // fine in Jolokia protocol when everything roughly is ok and we can process the request.
                     // Here we simply can't have raw serialization. We just need to send special header, so the
                     // caller knows to actually parse JSON error response
-                    json = requestHandler.getErrorJSON(400, new BadRequestException("Can't stream the response as raw data"), null);
+                    json = requestHandler.getErrorJSON(400, new IllegalArgumentException("Can't stream the response as raw data"), null);
                     pExchange.getResponseHeaders().set(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
                     sendResponse(pExchange, parsedUri, json, 200);
                 }
@@ -415,8 +423,9 @@ public class JolokiaHttpHandler implements HttpHandler {
      * Handle preflight CORS request after detecting that proper headers are present.
      *
      * @param pExchange
+     * @param rawResponse
      */
-    private void handleCorsPreflightRequest(HttpExchange pExchange) throws IOException, BadRequestException {
+    private void handleCorsPreflightRequest(HttpExchange pExchange, boolean rawResponse) throws IOException, BadRequestException {
         Headers requestHeaders = pExchange.getRequestHeaders();
 
         // should not be empty when this method is called
@@ -424,6 +433,14 @@ public class JolokiaHttpHandler implements HttpHandler {
         // we don't care about Access-Control-Request-Method - we'll simply return what we allow
         // and browser will simply not send the actual request when something doesn't match
         String preflightRequestHeaders = requestHeaders.getFirst("Access-Control-Request-Headers");
+
+        if (rawResponse) {
+            if (preflightRequestHeaders == null || preflightRequestHeaders.trim().isEmpty()) {
+                preflightRequestHeaders = RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
+            } else {
+                preflightRequestHeaders += RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
+            }
+        }
 
         Map<String, String> respHeaders
                 = requestHandler.handleCorsPreflightRequest(origin, preflightRequestHeaders);
@@ -539,12 +556,15 @@ public class JolokiaHttpHandler implements HttpHandler {
         // all 3 cases handled
         headers.set("Content-Type", mimeType);
         headers.add("Connection", "close");
+        headers.set("X-Content-Type-Options", "nosniff");
         if (dispositionFileName != null) {
             headers.set("Content-Disposition", "attachment; filename=\"" + dispositionFileName + "\"");
+        } else {
+            headers.set("Content-Disposition", "attachment");
         }
         if (rawData instanceof byte[] array) {
             if (array.length == 0) {
-                pExchange.sendResponseHeaders(httpCode, -1);
+                pExchange.sendResponseHeaders(httpCode, -1L);
                 pExchange.getResponseBody().close();
             } else {
                 pExchange.sendResponseHeaders(httpCode, array.length);
@@ -553,8 +573,8 @@ public class JolokiaHttpHandler implements HttpHandler {
                 }
             }
         } else if (rawData instanceof InputStream stream) {
-            pExchange.sendResponseHeaders(httpCode, 0);
-            try (BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+            pExchange.sendResponseHeaders(httpCode, 0L);
+            try (stream; BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
                 stream.transferTo(out);
             }
         } else if (rawData instanceof RawData raw) {
@@ -563,20 +583,20 @@ public class JolokiaHttpHandler implements HttpHandler {
                 pExchange.sendResponseHeaders(httpCode, len);
             } else if (len == 0) {
                 // no response
-                pExchange.sendResponseHeaders(httpCode, -1);
+                pExchange.sendResponseHeaders(httpCode, -1L);
             } else {
                 // chunked
-                pExchange.sendResponseHeaders(httpCode, 0);
+                pExchange.sendResponseHeaders(httpCode, 0L);
             }
             if (len != 0) {
                 // known or chunked. Not empty
-                try (BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+                try (raw; BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
                     raw.writeTo(out);
                 }
             }
         } else {
             headers.set(RawData.JOLOKIA_RAW_RESPONSE_NULL, "1");
-            pExchange.sendResponseHeaders(httpCode, -1);
+            pExchange.sendResponseHeaders(httpCode, -1L);
             pExchange.getResponseBody().close();
         }
     }

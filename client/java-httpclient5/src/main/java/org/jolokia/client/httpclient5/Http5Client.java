@@ -100,7 +100,7 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        boolean raw = parameters != null && "true".equals(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        boolean raw = parameters != null && Boolean.parseBoolean(parameters.get(JolokiaQueryParameter.RAW_DATA));
         return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
@@ -240,7 +240,7 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
                         expectRaw[0] = false;
                     }
                     Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
-                    if (isRawResponseNull(response)) {
+                    if (expectRaw[0] && isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
                         JSONStructure json = HttpUtil.parseJsonResponse(null, null, expectRaw[0]);
                         return new ProcessedResponse(response, json, null, response.getCode());

@@ -27,6 +27,7 @@ public class MxBeanSample implements MxBeanSampleMXBean {
     int[] numbers = new int[] { 47, 11} ;
     private ComplexTestData complex;
     private Map<String, Long> map;
+    private Map<String, byte[]> mapOfArrays;
     @SuppressWarnings("FieldCanBeLocal")
     private Map<ComplexMapKey,String> mapWithComplexKey;
     private PojoBean bean;
@@ -59,6 +60,14 @@ public class MxBeanSample implements MxBeanSampleMXBean {
 
     public void setMap(Map<String, Long> pMap) {
         map = pMap;
+    }
+
+    @Override
+    public Map<String, byte[]> getMapOfArrays() {
+        return Map.of(
+                "Hello", "Hello".getBytes(),
+                "World", "World".getBytes()
+        );
     }
 
     public Map<ComplexMapKey,String> getMapWithComplexKey() {

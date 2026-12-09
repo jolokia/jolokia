@@ -109,9 +109,10 @@ public class HttpRequestHandler extends BaseRequestHandler {
         return executeRequest(jmxReq);
     }
 
+    @Deprecated
     public JSONStructure handleGetRequest(String pUri, String pPathInfo, Map<String, String[]> pParameterMap)
             throws EmptyResponseException, BadRequestException {
-        return handleGetRequest(pUri, pPathInfo, getProcessingParameter(pParameterMap));
+        return handleGetRequest(pUri, pPathInfo, getProcessingParameter(jolokiaCtx, pParameterMap));
     }
 
     /**
@@ -136,6 +137,12 @@ public class HttpRequestHandler extends BaseRequestHandler {
         Object jsonRequest = extractJsonRequest(pInputStream, pEncoding);
         if (jsonRequest instanceof JSONArray) {
             List<JolokiaRequest> jolokiaRequests = JolokiaRequestFactory.createPostRequests((JSONArray) jsonRequest, pParameters);
+            // no support for bulk raw requests
+            for (JolokiaRequest request : jolokiaRequests) {
+                if (request.getParameterAsBool(ConfigKey.RAW_DATA)) {
+                    throw new BadRequestException("Raw responses are not supported for bulk requests");
+                }
+            }
 
             JSONArray responseList = new JSONArray(jolokiaRequests.size());
             for (JolokiaRequest jmxReq : jolokiaRequests) {
@@ -155,9 +162,10 @@ public class HttpRequestHandler extends BaseRequestHandler {
         }
     }
 
+    @Deprecated
     public JSONStructure handlePostRequest(String pUri, InputStream pInputStream, String pEncoding, Map<String, String[]> pParameterMap)
             throws IOException, BadRequestException, EmptyResponseException {
-        return handlePostRequest(pUri, pInputStream, pEncoding, getProcessingParameter(pParameterMap));
+        return handlePostRequest(pUri, pInputStream, pEncoding, getProcessingParameter(jolokiaCtx, pParameterMap));
     }
 
     /**

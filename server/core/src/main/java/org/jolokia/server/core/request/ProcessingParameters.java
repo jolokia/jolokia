@@ -16,6 +16,7 @@ package org.jolokia.server.core.request;
  * limitations under the License.
  */
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -32,6 +33,10 @@ public class ProcessingParameters {
 
     // Request specific parameters
     private final Map<ConfigKey,String> params;
+
+    public ProcessingParameters() {
+        params = Collections.emptyMap();
+    }
 
     /**
      * Constructor which is already filtered and split
