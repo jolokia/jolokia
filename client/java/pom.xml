@@ -155,15 +155,15 @@
               javax.management.openmbean,
               javax.net.ssl,
               <!-- jolokia-json -->
-              org.jolokia.json;version="[2.5,3)",
-              org.jolokia.json.parser;version="[2.5,3)",
+              org.jolokia.json;version="[2.7,3)",
+              org.jolokia.json.parser;version="[2.7,3)",
               <!-- jolokia-core -->
-              org.jolokia.converter.json;version="[2.5,3)",
-              org.jolokia.converter.object;version="[2.5,3)",
-              org.jolokia.converter.types;version="[2.5,3)",
-              org.jolokia.core.config;version="[2.5,3)",
-              org.jolokia.core.service.serializer;version="[2.5,3)",
-              org.jolokia.core.util;version="[2.5,3)"
+              org.jolokia.converter.json;version="[2.7,3)",
+              org.jolokia.converter.object;version="[2.7,3)",
+              org.jolokia.converter.types;version="[2.7,3)",
+              org.jolokia.core.config;version="[2.7,3)",
+              org.jolokia.core.service.serializer;version="[2.7,3)",
+              org.jolokia.core.util;version="[2.7,3)"
             </Import-Package>
             <Export-Package>
               org.jolokia.client,

@@ -159,15 +159,15 @@
               javax.management,
               javax.net.ssl,
               <!-- jolokia-json -->
-              org.jolokia.json;version="[2.5,3)",
-              org.jolokia.json.parser;version="[2.5,3)",
+              org.jolokia.json;version="[2.7,3)",
+              org.jolokia.json.parser;version="[2.7,3)",
               <!-- jolokia-client -->
-              org.jolokia.client;version="[2.5,3)",
-              org.jolokia.client.exception;version="[2.5,3)",
-              org.jolokia.client.jdkclient;version="[2.5,3)",
-              org.jolokia.client.request;version="[2.5,3)",
-              org.jolokia.client.response;version="[2.5,3)",
-              org.jolokia.client.spi;version="[2.5,3)",
+              org.jolokia.client;version="[2.7,3)",
+              org.jolokia.client.exception;version="[2.7,3)",
+              org.jolokia.client.jdkclient;version="[2.7,3)",
+              org.jolokia.client.request;version="[2.7,3)",
+              org.jolokia.client.response;version="[2.7,3)",
+              org.jolokia.client.spi;version="[2.7,3)",
               <!-- http core 5 -->
               org.apache.hc.core5.http;version="[5.3,6)",
               org.apache.hc.core5.http.config;version="[5.3,6)",

@@ -72,9 +72,9 @@
               javax.management,
               javax.management.openmbean,
               <!-- jolokia-core -->
-              org.jolokia.converter.types;version="[2.5,3)",
+              org.jolokia.converter.types;version="[2.7,3)",
               <!-- jolokia-support-jmx -->
-              org.jolokia.support.jmx;version="[2.5,3)",
+              org.jolokia.support.jmx;version="[2.7,3)",
               <!-- OSGi Core -->
               org.osgi.framework;version="[1.8,2)"
             </Import-Package>

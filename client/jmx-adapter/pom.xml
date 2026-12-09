@@ -108,18 +108,18 @@
               javax.management.remote,
               javax.security.auth,
               <!-- jolokia-json -->
-              org.jolokia.json;version="[2.5,3)",
+              org.jolokia.json;version="[2.7,3)",
               <!-- jolokia-core -->
-              org.jolokia.converter.json;version="[2.5,3)",
-              org.jolokia.converter.object;version="[2.5,3)",
-              org.jolokia.converter.types;version="[2.5,3)",
-              org.jolokia.core.config;version="[2.5,3)",
-              org.jolokia.core.util;version="[2.5,3)",
+              org.jolokia.converter.json;version="[2.7,3)",
+              org.jolokia.converter.object;version="[2.7,3)",
+              org.jolokia.converter.types;version="[2.7,3)",
+              org.jolokia.core.config;version="[2.7,3)",
+              org.jolokia.core.util;version="[2.7,3)",
               <!-- jolokia-client-java -->
-              org.jolokia.client;version="[2.5,3)",
-              org.jolokia.client.exception;version="[2.5,3)",
-              org.jolokia.client.request;version="[2.5,3)",
-              org.jolokia.client.response;version="[2.5,3)"
+              org.jolokia.client;version="[2.7,3)",
+              org.jolokia.client.exception;version="[2.7,3)",
+              org.jolokia.client.request;version="[2.7,3)",
+              org.jolokia.client.response;version="[2.7,3)"
             </Import-Package>
             <Export-Package>
               org.jolokia.client.jmxadapter
