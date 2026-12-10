@@ -94,7 +94,7 @@ public class JSONWriter {
         if (value == null) {
             writer.write("null");
         } else if (value instanceof Boolean b) {
-            writer.write(b ? "true" : "false");
+            writer.write(b.toString());
         } else if (value instanceof Number num) {
             if (num instanceof Double d) {
                 if (Double.isFinite(d)) {
@@ -136,6 +136,8 @@ public class JSONWriter {
         } else {
             // not much we can do by throwing an exception - when streaming a JSON response we can't change
             // status code, add headers or change the body
+            // this is also used in debug logging when serializing a JSONObject containing raw "value"
+            // like InputStream or RawData
             writer.write(String.format("{\".error\":true,\"error\":\"Can't serialize %s\"}", value.getClass().getName()));
         }
     }

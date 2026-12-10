@@ -225,26 +225,27 @@ public class RawDataTest extends BaseHandlerTest {
         backendManager.handleRequest(req);
     }
 
-    @Test(expectedExceptions = IllegalArgumentException.class)
+    @Test
     public void fetchFullInnerData() throws BadRequestException, JMException, IOException, EmptyResponseException {
         JolokiaReadRequest req = new JolokiaRequestBuilder(READ, oName)
                 .option(ConfigKey.RAW_DATA, "true")
                 .attribute("InnerReadData").build();
 
-        // still can't get raw data
-        backendManager.handleRequest(req);
+        // can get raw result for non-raw type - it'll be changed into an error up the stack
+        JSONObject result = backendManager.handleRequest(req);
+        assertTrue(result.get("value") instanceof ReadData);
     }
 
-    @Test(expectedExceptions = IllegalArgumentException.class)
+    @Test
     public void fetchFullInnerDataFromExec() throws BadRequestException, JMException, IOException, EmptyResponseException {
         JolokiaExecRequest req = new JolokiaRequestBuilder(EXEC, oName)
                 .option(ConfigKey.RAW_DATA, "true")
                 .operation("returnInnerReadData").build();
 
-        // still can't get raw data
-        backendManager.handleRequest(req);
+        // can get raw result for non-raw type - it'll be changed into an error up the stack
+        JSONObject result = backendManager.handleRequest(req);
+        assertTrue(result.get("value") instanceof ReadData);
     }
-
 
     @Test
     public void serializeInnerDataWithPath() throws BadRequestException, JMException, IOException, EmptyResponseException {

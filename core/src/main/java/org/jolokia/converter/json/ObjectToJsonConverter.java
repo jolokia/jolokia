@@ -24,7 +24,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -123,7 +122,8 @@ public final class ObjectToJsonConverter {
             InputStream.class,
             RawData.class
     );
-    private static final Set<Class<?>> CACHE_RAW = Collections.synchronizedSet(new HashSet<>());
+    private static final Set<Class<?>> CACHE_RAW
+            = Collections.synchronizedSet(Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
     // Thread-Local set in order to prevent infinite recursions
     final ThreadLocal<ObjectSerializationContext> stackContextLocal = new ThreadLocal<>();
@@ -254,7 +254,8 @@ public final class ObjectToJsonConverter {
     public Object serialize(Object pValue, List<String> pPathParts, SerializeOptions pOptions)
             throws AttributeNotFoundException {
         Deque<String> extraStack = pPathParts != null ? EscapeUtil.reversePath(pPathParts) : new LinkedList<>();
-        return extractObjectWithContext(pValue, extraStack, pOptions, true);
+        boolean jsonify = !pOptions.rawData();
+        return extractObjectWithContext(pValue, extraStack, pOptions, jsonify);
     }
 
     /**

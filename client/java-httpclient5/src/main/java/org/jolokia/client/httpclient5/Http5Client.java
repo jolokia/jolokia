@@ -227,39 +227,9 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
                 .build();
         }
 
-        final boolean[] expectRaw = { raw };
-
-        HttpClientResponseHandler<ProcessedResponse> responseHandler = new HttpClientResponseHandler<>() {
-            @Override
-            public ProcessedResponse handleResponse(ClassicHttpResponse response) throws IOException {
-                HttpEntity entity = response.getEntity();
-                try {
-                    Charset encoding = determineEncoding(entity);
-                    if (isRawResponseInvalid(response)) {
-                        // Expect error JSON instead of binary data, so deserialize properly
-                        expectRaw[0] = false;
-                    }
-                    Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
-                    if (expectRaw[0] && isRawResponseNull(response)) {
-                        // special treatment of null byte[] response from JMX attribute or operation
-                        JSONStructure json = HttpUtil.parseJsonResponse(null, null, expectRaw[0]);
-                        return new ProcessedResponse(response, json, null, response.getCode());
-                    } else {
-                        if (entity != null && entity.getContent() != null) {
-                            JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding, expectRaw[0]);
-                            return new ProcessedResponse(response, json, null, response.getCode());
-                        }
-                    }
-                    // nothing to parse, but no exception...
-                    return new ProcessedResponse(response, null, null, response.getCode());
-                } catch (ParseException e) {
-                    return new ProcessedResponse(response, null, e, response.getCode());
-                }
-            }
-        };
-
         try {
-            ProcessedResponse response = client.execute(httpRequest, httpContext, responseHandler);
+            ProcessedResponse response = client.execute(httpRequest, httpContext,
+                    new ProcessedResponseHttpClientResponseHandler(raw));
             int errorCode = response.code();
 
             if (errorCode != 200) {
@@ -329,6 +299,41 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
      * @param code
      */
     private record ProcessedResponse(ClassicHttpResponse response, JSONStructure json, ParseException exception, int code) {
+    }
+
+    private class ProcessedResponseHttpClientResponseHandler implements HttpClientResponseHandler<ProcessedResponse> {
+        private final boolean expectRaw;
+
+        public ProcessedResponseHttpClientResponseHandler(boolean expectRaw) {
+            this.expectRaw = expectRaw;
+        }
+
+        @Override
+        public ProcessedResponse handleResponse(ClassicHttpResponse response) throws IOException {
+            final boolean[] expectRaw = { this.expectRaw };
+            HttpEntity entity = response.getEntity();
+            try {
+                Charset encoding = determineEncoding(entity);
+                if (isRawResponseInvalid(response)) {
+                    // Expect error JSON instead of binary data, so deserialize properly
+                    expectRaw[0] = false;
+                }
+                if (expectRaw[0] && isRawResponseNull(response)) {
+                    // special treatment of null byte[] response from JMX attribute or operation
+                    JSONStructure json = HttpUtil.parseJsonResponse(null, null, true);
+                    return new ProcessedResponse(response, json, null, response.getCode());
+                } else {
+                    if (entity != null && entity.getContent() != null) {
+                        JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding, expectRaw[0]);
+                        return new ProcessedResponse(response, json, null, response.getCode());
+                    }
+                }
+                // nothing to parse, but no exception...
+                return new ProcessedResponse(response, null, null, response.getCode());
+            } catch (ParseException e) {
+                return new ProcessedResponse(response, null, e, response.getCode());
+            }
+        }
     }
 
 }

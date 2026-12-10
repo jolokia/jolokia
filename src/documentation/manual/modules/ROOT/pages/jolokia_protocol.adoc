@@ -495,6 +495,10 @@ Content-Disposition: attachment; filename="<suggested-filename>"
 
 Only ASCII characters may be used and just few selected punctuation characters. No _tricks_ like `..` or `%252F` may be used.
 
+NOTE: `rawResponse` and `fileName` can only be specified as request query parameters and are not read from `"config"` field of the POST request.
+
+WARNING: With raw responses and MBean attributes of `java.io.InputStream` (not very common and not recommended), Jolokia tries hard to close these streams in case of errors. But expect leaks if your MBean returns for example a map of ``InputStream``s - whether or not <<paths>> are used.
+
 ==== Null, empty and invalid raw responses
 
 Because MBeans that return `byte[]` may return either empty array or just `null`, there must be a way to distinguish these two different raw responses.

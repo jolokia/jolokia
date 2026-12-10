@@ -23,6 +23,7 @@ import org.jolokia.client.exception.JolokiaException;
 import org.jolokia.client.exception.JolokiaRemoteException;
 import org.jolokia.client.response.JolokiaExecResponse;
 import org.jolokia.client.response.JolokiaReadResponse;
+import org.jolokia.client.response.JolokiaResponse;
 import org.jolokia.json.JSONArray;
 import org.testng.annotations.Test;
 
@@ -40,6 +41,15 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
     @Test(expectedExceptions = JolokiaRemoteException.class)
     public void serializedInputStream() throws MalformedObjectNameException, JolokiaException {
         jolokiaClient.execute(new JolokiaReadRequest(itSetup.getRawMBean(), "InputStream"));
+    }
+
+    @Test
+    public void serializedInputStreamWithPath() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "InputStream");
+        req.setPath("unknown");
+        // this is how Jolokia filters out missing attributes on beans
+        JolokiaResponse<JolokiaReadRequest> response = jolokiaClient.execute(req);
+        assertNull(response.getValue());
     }
 
     @Test
@@ -140,8 +150,32 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
     }
 
     @Test
+    public void readRawInputStreamInListElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "InputStreamInList");
+        req.setPath("0");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] firstWord = res.getValue();
+        assertEquals(firstWord[0], (byte) 'h');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
     public void readRawByteArrayInMapElement() throws MalformedObjectNameException, JolokiaException {
         JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "ByteArrayInMap");
+        req.setPath("WORLD");
+        JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        byte[] firstWord = res.getValue();
+        assertEquals(firstWord[0], (byte) 'w');
+
+        assertNotNull(res.getRequest());
+        assertNotNull(res.getResponseTimestamp());
+    }
+
+    @Test
+    public void readRawInputStreamInMapElement() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "InputStreamInMap");
         req.setPath("WORLD");
         JolokiaReadResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
         byte[] firstWord = res.getValue();
@@ -192,6 +226,15 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
     }
 
     @Test
+    public void readInputStreamWithPath() throws MalformedObjectNameException, JolokiaException {
+        JolokiaReadRequest req = new JolokiaReadRequest(itSetup.getRawMBean(), "InputStream");
+        req.setPath("unknown");
+        // this is how Jolokia filters out missing attributes on beans
+        JolokiaResponse<JolokiaReadRequest> response = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
+        assertNull(response.getValue());
+    }
+
+    @Test
     public void returnInputStream() throws MalformedObjectNameException, JolokiaException {
         JolokiaExecRequest req = new JolokiaExecRequest(itSetup.getRawMBean(), "returnInputStream");
         JolokiaExecResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
@@ -205,14 +248,12 @@ public class ClientRawIntegrationTest extends AbstractClientIntegrationTest {
 
     @Test
     public void returnNestedInputStream() throws MalformedObjectNameException, JolokiaException {
-        JolokiaExecRequest req = new JolokiaExecRequest(itSetup.getRawMBean(), "returnInputStream");
+        JolokiaExecRequest req = new JolokiaExecRequest(itSetup.getRawMBean(), "returnInnerReadData");
+        req.setPath("inputStream");
         JolokiaExecResponse res = jolokiaClient.execute(req, Map.of(JolokiaQueryParameter.RAW_DATA, "true"));
         byte[] array = res.getValue();
-        assertEquals(array.length, 6);
-        assertEquals(new String(array), "hello!");
-
-        assertNotNull(res.getRequest());
-        assertNotNull(res.getResponseTimestamp());
+        // this is intended, as InputStream bean properties are ignored
+        assertNull(array);
     }
 
     @Test

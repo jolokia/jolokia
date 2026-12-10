@@ -34,6 +34,10 @@ public interface RawDataAttributesMBean {
 
     Map<String, byte[]> getByteArrayInMap();
 
+    List<InputStream> getInputStreamInList();
+
+    Map<String, InputStream> getInputStreamInMap();
+
     byte[] getEmptyByteArray();
 
     byte[] getNullByteArray();

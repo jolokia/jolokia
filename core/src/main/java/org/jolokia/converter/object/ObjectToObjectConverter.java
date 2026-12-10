@@ -708,11 +708,13 @@ public class ObjectToObjectConverter implements Converter<String> {
     private static class StringParser implements Parser, DateFormatConfigurationAware {
 
         // cache for classes with .toString() that we can call or will never call
-        private static final Set<Class<?>> KNOWN_TO_STRING = Collections.synchronizedSet(new HashSet<>());
+        private static final Set<Class<?>> KNOWN_TO_STRING
+                = Collections.synchronizedSet(Collections.newSetFromMap(new java.util.WeakHashMap<>()));
         private static final Set<Class<?>> UNDESIRED_TO_STRING = new HashSet<>();
 
         private static final Map<Class<?>, ObjectAccessor> ACCESSORS = new HashMap<>();
-        private static final Map<Class<?>, ObjectAccessor> ALL_ACCESSORS = Collections.synchronizedMap(new HashMap<>());
+        private static final Map<Class<?>, ObjectAccessor> ALL_ACCESSORS
+                = Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
         static {
             // All javax.management.openmbean.SimpleTypes for OpenMBeans

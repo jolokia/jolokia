@@ -203,17 +203,19 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
      * @return
      */
     private JSONStructure execute(HttpUriRequest httpRequest, String requestType, boolean raw) throws JolokiaException {
+        HttpEntity entity = null;
         try {
             HttpResponse response = client.execute(httpRequest);
             StatusLine statusLine = response.getStatusLine();
             int errorCode = statusLine.getStatusCode();
+
+            entity = response.getEntity();
 
             if (errorCode != 200) {
                 // no need to parse, because Jolokia JSON responses for errors are sent with HTTP 200 code
                 throw new JolokiaHttpException("HTTP error " + errorCode + " sending " + requestType + " Jolokia request", errorCode);
             }
 
-            HttpEntity entity = response.getEntity();
             if (entity != null) {
                 try {
                     Charset encoding = determineEncoding(entity);
@@ -232,8 +234,6 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
                     String errorType = e.getClass().getName();
                     String message = "Error parsing " + requestType + " response: " + e.getMessage();
                     throw new JolokiaException(message);
-                } finally {
-                    EntityUtils.consume(entity);
                 }
             } else {
                 // no data at all
@@ -248,6 +248,8 @@ public class Http4Client implements HttpClientSpi<HttpClient> {
         } catch (IOException e) {
             String msg = "I/O exception when processing " + requestType + " request to " + jolokiaAgentUrl + ": " + e.getMessage();
             throw new JolokiaException(msg, e);
+        } finally {
+            EntityUtils.consumeQuietly(entity);
         }
     }
 

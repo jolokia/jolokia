@@ -473,10 +473,12 @@ the MBeans. This allows much better insight into the complex data structures use
 
 |`RAW_DATA`
 |Whether the _raw_ MBean attributes and operation return values (`byte[]` or `InputStream`) should be streamed directly to HTTP response instead of being serialized to JSON (as arrays of numbers). +
+This parameter is read only from request query string and ignored in `"config"` field of POST requests. +
 *Available since Jolokia 2.5.0*
 
 |`RAW_DATA_FILENAME`
 |When `RAW_DATA` parameter is set to `true`, this parameter may be used to tell Jolokia to return `Content-Disposition: attachment; filename="<filename>"` HTTP response header. +
+This parameter is read only from request query string and ignored in `"config"` field of POST requests. +
 *Available since Jolokia 2.7.0*
 |===
 

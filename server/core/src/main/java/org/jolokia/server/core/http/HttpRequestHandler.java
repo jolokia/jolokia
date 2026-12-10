@@ -109,7 +109,18 @@ public class HttpRequestHandler extends BaseRequestHandler {
         return executeRequest(jmxReq);
     }
 
-    @Deprecated
+    /**
+     * Handle a GET request
+     *
+     * @param pUri
+     * @param pPathInfo
+     * @param pParameterMap
+     * @return
+     * @throws EmptyResponseException
+     * @throws BadRequestException
+     * @deprecated Use the version with {@link ProcessingParameters} argument
+     */
+    @Deprecated(since = "2.7.0")
     public JSONStructure handleGetRequest(String pUri, String pPathInfo, Map<String, String[]> pParameterMap)
             throws EmptyResponseException, BadRequestException {
         return handleGetRequest(pUri, pPathInfo, getProcessingParameter(jolokiaCtx, pParameterMap));
@@ -162,7 +173,20 @@ public class HttpRequestHandler extends BaseRequestHandler {
         }
     }
 
-    @Deprecated
+    /**
+     * Handle the input stream as given by a POST request
+     *
+     * @param pUri
+     * @param pInputStream
+     * @param pEncoding
+     * @param pParameterMap
+     * @return
+     * @throws IOException
+     * @throws BadRequestException
+     * @throws EmptyResponseException
+     * @deprecated Use the version with {@link ProcessingParameters} argument
+     */
+    @Deprecated(since = "2.7.0")
     public JSONStructure handlePostRequest(String pUri, InputStream pInputStream, String pEncoding, Map<String, String[]> pParameterMap)
             throws IOException, BadRequestException, EmptyResponseException {
         return handlePostRequest(pUri, pInputStream, pEncoding, getProcessingParameter(jolokiaCtx, pParameterMap));

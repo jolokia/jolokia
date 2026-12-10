@@ -17,6 +17,7 @@ package org.jolokia.converter.types;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
@@ -41,6 +42,27 @@ public interface RawData extends Closeable {
      * raw responses from Jolokia
      */
     String JOLOKIA_RAW_RESPONSE_NULL = "X-jolokia-raw-response-null";
+
+    /**
+     * Cleanup method invoked in <em>broken paths</em> to prevent leaking.
+     * @param pValue
+     */
+    static void closeQuietly(Object pValue) {
+        if (pValue instanceof InputStream is) {
+            try {
+                is.close();
+            } catch (IOException ignored) {
+                // be quiet here
+            }
+        }
+        if (pValue instanceof RawData raw) {
+            try {
+                raw.close();
+            } catch (IOException ignored) {
+                // be quiet here
+            }
+        }
+    }
 
     /**
      * Returns the length of raw data. Easy for byte arrays, but for unknown data (like {@link java.io.InputStream},

@@ -115,11 +115,8 @@ public class MimeTypeUtil {
             // DIGIT
             return true;
         }
-        if (c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
-            // ALPHA
-            return true;
-        }
-        return false;
+        // ALPHA
+        return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
     }
 
     /**

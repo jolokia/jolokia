@@ -332,7 +332,7 @@ Here's a list of the https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CO
 * `Access-Control-Allow-Methods`: set to `GET, POST` by default, but may return a value specified with `<http>/<method>`
 * `Access-Control-Allow-Origin`: set to the incoming `Origin` header only if the check for allowed origins passes (`<cors>/<allow-origin>`). Mind that with `<strict-checking>` the CORS request is rejected and CORS response headers are not set
 * `Access-Control-Max-Age`: set to 2 hours (default for Chrome browsers)
-* `Access-Control-Expose-Headers`: Jolokia doesn't set this header at all
+* `Access-Control-Expose-Headers`: Jolokia sets this header allowing clients to read `X-jolokia-raw-response-invalid` and `X-jolokia-raw-response-null` headers
 
 === Disable listing/searching of selected MBeans
 

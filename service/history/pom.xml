@@ -80,6 +80,9 @@
               <!-- JDK -->
               javax.management,
               javax.security.auth,
+              <!-- jolokia-core -->
+              org.jolokia.converter.json;version="[2.7,3)",
+              org.jolokia.converter.types;version="[2.7,3)",
               <!-- jolokia-json -->
               org.jolokia.json;version="[2.7,3)",
               <!-- jolokia-server-core -->

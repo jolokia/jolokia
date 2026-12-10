@@ -244,6 +244,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
 
             if (errorCode != 200) {
                 // no need to parse, because Jolokia JSON responses for errors are sent with HTTP 200 code
+                closeQuietly(response);
                 throw new JolokiaHttpException("HTTP error " + errorCode + " sending " + requestType + " Jolokia request", errorCode);
             }
 
@@ -252,14 +253,13 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
             if (stream != null) {
                 try (InputStream body = stream) {
                     String encoding = determineEncoding(response);
-                    Optional<String> invalidRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
                     if (isRawResponseInvalid(response)) {
                         // Expect error JSON, so deserialize properly
                         raw = false;
                     }
                     if (raw && isRawResponseNull(response)) {
                         // special treatment of null byte[] response from JMX attribute or operation
-                        return HttpUtil.parseJsonResponse(null, null, raw);
+                        return HttpUtil.parseJsonResponse(null, null, true);
                     } else {
                         return HttpUtil.parseJsonResponse(body, Charset.forName(encoding), raw);
                     }
@@ -290,6 +290,16 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JolokiaException("Interrupted while sending " + requestType + " Jolokia request", e);
+        }
+    }
+
+    private static void closeQuietly(HttpResponse<InputStream> response) {
+        try {
+            InputStream body = response.body();
+            if (body != null) {
+                body.close();
+            }
+        } catch (IOException ignored) {
         }
     }
 

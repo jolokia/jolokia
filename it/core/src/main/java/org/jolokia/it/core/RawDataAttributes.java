@@ -26,6 +26,9 @@ import org.jolokia.converter.types.RawData;
 
 public class RawDataAttributes implements RawDataAttributesMBean {
 
+    public static final String HELLO = "hello";
+    public static final String WORLD = "world";
+
     private final RawDataAttributesMBean inner;
 
     public RawDataAttributes(RawDataAttributesMBean inner) {
@@ -40,22 +43,38 @@ public class RawDataAttributes implements RawDataAttributesMBean {
     @Override
     public byte[][] getByteArray2D() {
         return new byte[][] {
-                "hello".getBytes(StandardCharsets.US_ASCII),
-                "world".getBytes(StandardCharsets.US_ASCII),
+                HELLO.getBytes(StandardCharsets.US_ASCII),
+                WORLD.getBytes(StandardCharsets.US_ASCII),
                 "!".getBytes(StandardCharsets.US_ASCII)
         };
     }
 
     @Override
     public List<byte[]> getByteArrayInList() {
-        return List.of("hello".getBytes(StandardCharsets.US_ASCII), "world".getBytes(StandardCharsets.US_ASCII));
+        return List.of(HELLO.getBytes(StandardCharsets.US_ASCII), WORLD.getBytes(StandardCharsets.US_ASCII));
     }
 
     @Override
     public Map<String, byte[]> getByteArrayInMap() {
         return Map.of(
-                "HELLO", "hello".getBytes(StandardCharsets.US_ASCII),
-                "WORLD", "world".getBytes(StandardCharsets.US_ASCII)
+                "HELLO", HELLO.getBytes(StandardCharsets.US_ASCII),
+                "WORLD", WORLD.getBytes(StandardCharsets.US_ASCII)
+        );
+    }
+
+    @Override
+    public List<InputStream> getInputStreamInList() {
+        return List.of(
+                new ByteArrayInputStream(HELLO.getBytes(StandardCharsets.US_ASCII)),
+                new ByteArrayInputStream(WORLD.getBytes(StandardCharsets.US_ASCII))
+        );
+    }
+
+    @Override
+    public Map<String, InputStream> getInputStreamInMap() {
+        return Map.of(
+                "HELLO", new ByteArrayInputStream(HELLO.getBytes(StandardCharsets.US_ASCII)),
+                "WORLD", new ByteArrayInputStream(WORLD.getBytes(StandardCharsets.US_ASCII))
         );
     }
 

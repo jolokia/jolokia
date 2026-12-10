@@ -211,6 +211,9 @@ public class JolokiaHttpHandler implements HttpHandler {
         String mimeTypeForRaw = null;
         String dispositionFileName = null;
 
+        Boolean corsPreflight = CorsFilter.corsPreflight.get();
+        CorsFilter.corsPreflight.remove();
+
         try {
             // no need to check for non-GET "config", as these are rejected by org.jolokia.jvmagent.security.ConfigEndpoint
 
@@ -256,8 +259,6 @@ public class JolokiaHttpHandler implements HttpHandler {
             // there's no Origin
             requestHandler.checkAccess(scheme, remoteHost, addressChain, extractOrigin(pExchange, true), fetchMetadata);
 
-            Boolean corsPreflight = CorsFilter.corsPreflight.get();
-            CorsFilter.corsPreflight.remove();
             if (corsPreflight != null && corsPreflight) {
                 handleCorsPreflightRequest(pExchange, rawResponse);
                 return;
@@ -269,10 +270,10 @@ public class JolokiaHttpHandler implements HttpHandler {
             // Dispatch for the proper HTTP request method
             String method = pExchange.getRequestMethod();
             if ("GET".equalsIgnoreCase(method)) {
-                setHeaders(pExchange);
+                setHeaders(pExchange, rawResponse);
                 json = executeGetRequest(parsedUri, processingParameters);
             } else if ("POST".equalsIgnoreCase(method)) {
-                setHeaders(pExchange);
+                setHeaders(pExchange, rawResponse);
                 json = executePostRequest(parsedUri, processingParameters, pExchange);
             } else if ("OPTIONS".equalsIgnoreCase(method)) {
                 throw new BadRequestException("HTTP Method OPTIONS is supported only for CORS preflight requests.");
@@ -312,10 +313,15 @@ public class JolokiaHttpHandler implements HttpHandler {
         if (json == null) {
             sendInternalServerError(pExchange, new Exception("Internal Server Error (no JSON response)"));
         } else {
-            if (rawResponse && json instanceof JSONObject wrapper && wrapper.containsKey(".error")) {
-                // error response is never raw
-                pExchange.getResponseHeaders().set(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
-                rawResponse = false;
+            if (rawResponse && json instanceof JSONObject wrapper) {
+                if (wrapper.containsKey(".error")) {
+                    // error response is never raw
+                    pExchange.getResponseHeaders().set(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
+                    rawResponse = false;
+                }
+                if (wrapper.get("status") instanceof Number n && n.intValue() == 304) {
+                    rawResponse = false;
+                }
             }
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
@@ -434,18 +440,16 @@ public class JolokiaHttpHandler implements HttpHandler {
         // and browser will simply not send the actual request when something doesn't match
         String preflightRequestHeaders = requestHeaders.getFirst("Access-Control-Request-Headers");
 
-        if (rawResponse) {
-            if (preflightRequestHeaders == null || preflightRequestHeaders.trim().isEmpty()) {
-                preflightRequestHeaders = RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
-            } else {
-                preflightRequestHeaders += RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
-            }
-        }
-
         Map<String, String> respHeaders
                 = requestHandler.handleCorsPreflightRequest(origin, preflightRequestHeaders);
 
         Headers responseHeaders = pExchange.getResponseHeaders();
+
+        if (rawResponse) {
+            // allow reading Jolokia hints about raw response
+            responseHeaders.set("Access-Control-Expose-Headers",
+                    RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+        }
         for (Map.Entry<String, String> entry : respHeaders.entrySet()) {
             String name = entry.getKey();
             if ("Vary".equalsIgnoreCase(name)) {
@@ -466,12 +470,18 @@ public class JolokiaHttpHandler implements HttpHandler {
      * and cache related headers.
      *
      * @param pExchange
+     * @param rawResponse
      */
-    private void setHeaders(HttpExchange pExchange) {
+    private void setHeaders(HttpExchange pExchange, boolean rawResponse) {
         String origin = extractOrigin(pExchange, false);
         Map<String, String> corsHeaders = requestHandler.prepareCorsResponseHeaders(origin);
         Headers headers = pExchange.getResponseHeaders();
         if (corsHeaders != null) {
+            if (rawResponse) {
+                // allow reading Jolokia hints about raw response
+                headers.set("Access-Control-Expose-Headers",
+                        RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+            }
             corsHeaders.forEach((name, value) -> {
                 if ("Vary".equals(name)) {
                     headers.add(name, value);
@@ -573,26 +583,27 @@ public class JolokiaHttpHandler implements HttpHandler {
                 }
             }
         } else if (rawData instanceof InputStream stream) {
-            pExchange.sendResponseHeaders(httpCode, 0L);
             try (stream; BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+                pExchange.sendResponseHeaders(httpCode, 0L);
                 stream.transferTo(out);
             }
         } else if (rawData instanceof RawData raw) {
-            long len = raw.length();
-            if (len > 0) {
-                pExchange.sendResponseHeaders(httpCode, len);
-            } else if (len == 0) {
-                // no response
-                pExchange.sendResponseHeaders(httpCode, -1L);
-            } else {
-                // chunked
-                pExchange.sendResponseHeaders(httpCode, 0L);
-            }
-            if (len != 0) {
-                // known or chunked. Not empty
-                try (raw; BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+            try (raw; BufferedOutputStream out = new BufferedOutputStream(pExchange.getResponseBody())) {
+                long len = raw.length();
+                if (len > 0) {
+                    pExchange.sendResponseHeaders(httpCode, len);
+                } else if (len == 0) {
+                    // no response
+                    pExchange.sendResponseHeaders(httpCode, -1L);
+                } else {
+                    // chunked
+                    pExchange.sendResponseHeaders(httpCode, 0L);
+                }
+                if (len != 0) {
                     raw.writeTo(out);
                 }
+                // try-with-resources will close in and out streams - even if sendResponseHeaders throws
+                // an exception
             }
         } else {
             headers.set(RawData.JOLOKIA_RAW_RESPONSE_NULL, "1");

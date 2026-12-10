@@ -1,5 +1,3 @@
-package org.jolokia.server.core.request;
-
 /*
  * Copyright 2009-2013 Roland Huss
  *
@@ -15,10 +13,12 @@ package org.jolokia.server.core.request;
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+package org.jolokia.server.core.request;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.jolokia.json.JSONObject;
 import org.jolokia.server.core.config.ConfigKey;
@@ -30,6 +30,12 @@ import org.jolokia.server.core.config.ConfigKey;
  * @since 07.02.13
  */
 public class ProcessingParameters {
+
+    private static final Set<ConfigKey> ignoredInConfig = Set.of(
+            ConfigKey.RAW_DATA,
+            ConfigKey.RAW_DATA_FILENAME,
+            ConfigKey.MIME_TYPE
+    );
 
     // Request specific parameters
     private final Map<ConfigKey,String> params;
@@ -99,7 +105,7 @@ public class ProcessingParameters {
      * Get the path info represented with this processing parameters or null if no
      * path info is given
      *
-     * @return pathinfo or null if no pathinfo is set
+     * @return pathInfo or null if no pathInfo is set
      */
     public String getPathInfo() {
         return params.get(ConfigKey.PATH_QUERY_PARAM);
@@ -112,7 +118,7 @@ public class ProcessingParameters {
         if (pParams != null) {
             for (Map.Entry<String,?> entry : pParams.entrySet()) {
                 ConfigKey cKey = ConfigKey.getRequestConfigKey(entry.getKey());
-                if (cKey != null) {
+                if (cKey != null && !ignoredInConfig.contains(cKey)) {
                     Object value = entry.getValue();
                     config.put(cKey, value != null ? value.toString() : null);
                 }

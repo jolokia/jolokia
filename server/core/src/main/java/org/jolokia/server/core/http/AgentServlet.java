@@ -456,10 +456,10 @@ public class AgentServlet extends HttpServlet {
      * @throws IOException thrown only if there's an issue sending the response.
      */
     private void doHandle(ServletRequestHandler pReqHandler, HttpServletRequest pReq, HttpServletResponse pResp) throws IOException {
-        JSONStructure json;
+        JSONStructure json = null;
         int returnCode = HttpServletResponse.SC_OK;
 
-        ProcessingParameters processingParameters = null;
+        ProcessingParameters processingParameters;
         boolean rawResponse = false;
         // mimeType for sending raw response. JSON is sent only with application/json or text/plain
         String mimeTypeForRaw = null;
@@ -529,16 +529,15 @@ public class AgentServlet extends HttpServlet {
                     // and browser will simply not send the actual request when something doesn't match
                     String requestHeaders = pReq.getHeader("Access-Control-Request-Headers");
 
-                    if (rawResponse) {
-                        if (requestHeaders == null || requestHeaders.trim().isEmpty()) {
-                            requestHeaders = RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
-                        } else {
-                            requestHeaders += RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID;
-                        }
-                    }
-
                     Map<String, String> responseHeaders =
                             requestHandler.handleCorsPreflightRequest(requestOrigin, requestHeaders);
+
+                    if (rawResponse) {
+                        // allow reading Jolokia hints about raw response
+                        pResp.setHeader("Access-Control-Expose-Headers",
+                                RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+                    }
+
                     for (Map.Entry<String, String> entry : responseHeaders.entrySet()) {
                         String name = entry.getKey();
                         if ("Vary".equalsIgnoreCase(name)) {
@@ -599,8 +598,9 @@ public class AgentServlet extends HttpServlet {
         } finally {
             releaseBackChannel();
             if (!corsPreflight) {
+                // don't close raw data if headers can't be set.
                 if (!disableCors) {
-                    setCorsResponseHeaders(pReq, pResp);
+                    setCorsResponseHeaders(pReq, pResp, rawResponse);
                 }
                 setNoCacheHeaders(pResp);
             }
@@ -611,10 +611,15 @@ public class AgentServlet extends HttpServlet {
                 sendInternalServerError(pResp, new Exception("Internal Server Error (no JSON response)"));
             }
         } else {
-            if (rawResponse && json instanceof JSONObject wrapper && wrapper.containsKey(".error")) {
-                // error response is never raw
-                pResp.setHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
-                rawResponse = false;
+            if (rawResponse && json instanceof JSONObject wrapper) {
+                if (wrapper.containsKey(".error")) {
+                    // error response is never raw
+                    pResp.setHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID, "1");
+                    rawResponse = false;
+                }
+                if (wrapper.get("status") instanceof Number n && n.intValue() == 304) {
+                    rawResponse = false;
+                }
             }
             if (rawResponse && json instanceof JSONObject wrapper) {
                 Object rawData = wrapper.get("value");
@@ -748,11 +753,17 @@ public class AgentServlet extends HttpServlet {
      *
      * @param pReq
      * @param pResp
+     * @param rawResponse
      */
-    private void setCorsResponseHeaders(HttpServletRequest pReq, HttpServletResponse pResp) {
+    private void setCorsResponseHeaders(HttpServletRequest pReq, HttpServletResponse pResp, boolean rawResponse) {
         String origin = extractOrigin(pReq, false);
         Map<String, String> corsHeaders = requestHandler.prepareCorsResponseHeaders(origin);
         if (corsHeaders != null) {
+            if (rawResponse) {
+                // allow reading Jolokia hints about raw response
+                pResp.setHeader("Access-Control-Expose-Headers",
+                        RawData.JOLOKIA_RAW_RESPONSE_NULL + "," + RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+            }
             corsHeaders.forEach((name, value) -> {
                 if ("Vary".equals(name)) {
                     pResp.addHeader(name, value);
@@ -904,11 +915,11 @@ public class AgentServlet extends HttpServlet {
                 stream.transferTo(out);
             }
         } else if (rawData instanceof RawData raw) {
-            long len = raw.length();
-            if (len >= 0) {
-                pResp.setContentLengthLong(len);
-            }
             try (raw; BufferedOutputStream out = new BufferedOutputStream(pResp.getOutputStream())) {
+                long len = raw.length();
+                if (len >= 0) {
+                    pResp.setContentLengthLong(len);
+                }
                 raw.writeTo(out);
             }
         } else if (rawData == null) {

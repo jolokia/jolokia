@@ -168,10 +168,7 @@ public final class StringUtil {
         }
         int dot = fileName.indexOf('.');
         String baseName = (dot == -1 ? fileName : fileName.substring(0, dot)).toUpperCase(Locale.ROOT);
-        if (isWindowsReservedDeviceName(baseName)) {
-            return false;
-        }
-        return true;
+        return !isWindowsReservedDeviceName(baseName);
     }
 
     private static boolean isWindowsReservedDeviceName(String base) {

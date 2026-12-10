@@ -23,7 +23,7 @@ import javax.management.AttributeNotFoundException;
 import javax.management.JMException;
 import javax.management.JMRuntimeException;
 
-import org.jolokia.converter.json.ObjectToJsonConverter;
+import org.jolokia.converter.types.RawData;
 import org.jolokia.server.core.config.ConfigKey;
 import org.jolokia.server.core.request.*;
 import org.jolokia.server.core.service.api.JolokiaContext;
@@ -133,10 +133,20 @@ public class BackendManager {
             json.put("status", 304 /* no change */);
         }
 
-        // we can choose not to have a "request" field in the response object
-        addRequestToResponseIfNeeded(json, pJmxReq);
+        SerializeOptions options = getSerializeOptions(pJmxReq);
+        boolean raw = options.rawData();
 
-        intercept(pJmxReq, json);
+        try {
+            // we can choose not to have a "request" field in the response object
+            addRequestToResponseIfNeeded(json, pJmxReq);
+
+            intercept(pJmxReq, json);
+        } catch (Throwable e) {
+            if (raw) {
+                RawData.closeQuietly(json.get("value"));
+            }
+            throw e;
+        }
 
         if (!json.containsKey("timestamp")) {
             // normally org.jolokia.service.history.HistoryStore.updateAndAdd adds it, but we need this
@@ -175,25 +185,29 @@ public class BackendManager {
         Object result = requestDispatcher.dispatch(pJmxReq);
 
         // the rest of the magic - serialization of _any_ object into a JSON object/value (even null)
+        // additionally raw data may be handled in special way (when requested)
 
         Serializer serializer = jolokiaCtx.getMandatoryService(Serializer.class);
         List<String> pathParts = pJmxReq.useReturnValueWithPath() ? pJmxReq.getPathParts() : null;
         SerializeOptions options = getSerializeOptions(pJmxReq);
 
-        Object jsonResult;
-        if (options.rawData() && result != null &&
-                (pathParts == null || pathParts.isEmpty()) &&
-                ObjectToJsonConverter.isRawType(result.getClass())) {
-            // pass directly under "value" key until it'll be used to be streamed directly to HTTP response
-            jsonResult = result;
-        } else {
-            jsonResult = serializer.serialize(result, pathParts, options);
+        // serializer will ensure that raw response (or part of it) is not serialized to JSON
+        try {
+            Object jsonResult = serializer.serialize(result, pathParts, options);
+
+            JSONObject jsonObject = new JSONObject();
+            jsonObject.put("value", jsonResult);
+
+            return jsonObject;
+        } catch (Throwable e) {
+            // not much we can do...
+            // however after adding "raw responses" support to Jolokia we need to do some leak prevention
+            if (options.rawData()) {
+                RawData.closeQuietly(result);
+            }
+
+            throw e;
         }
-
-        JSONObject jsonObject = new JSONObject();
-        jsonObject.put("value", jsonResult);
-
-        return jsonObject;
     }
 
     /**
