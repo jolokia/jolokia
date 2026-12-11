@@ -26,10 +26,10 @@ Notable difference from previous version (pre 2.1.0) are:
 * There's no support for ancient https://en.wikipedia.org/wiki/JSONP[JSONP]. https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS[CORS] it the way to handle cross-origin requests.
 * Because Fetch API is used, there's no direct support for _synchronous requests_ - this can be achieved simply using `async` and `await`
 * There was an `ajaxError` option to handle HTTP/connection errors, but it was used to configure jQuery's `$.ajax` call. Now `Jolokia.request` in Promise mode returns a `Promise` object and we can handle _global errors_ using `Promise.catch()` handler where the passed object is a https://developer.mozilla.org/en-US/docs/Web/API/Response[Response] object.
-* In callback mode we can still pass `success` and `error` callbacks (to handle successfull and failed Jolokia responses - all delivered with HTTP 200 status code) and additionally we can pass `fetchError` (name was changed from `ajaxError`, because signature has changed as well) configuration option when creating new `Jolokia` object - this callback will be called with https://developer.mozilla.org/en-US/docs/Web/API/Response[Response] object to check for HTTP errors, etc. (when HTTP status is not `200`) and/or with an error thrown by `fetch()` API call.
+* In callback mode we can still pass `success` and `error` callbacks (to handle successful and failed Jolokia responses - all delivered with HTTP 200 status code) and additionally we can pass `fetchError` (name was changed from `ajaxError`, because signature has changed as well) configuration option when creating new `Jolokia` object - this callback will be called with https://developer.mozilla.org/en-US/docs/Web/API/Response[Response] object to check for HTTP errors, etc. (when HTTP status is not `200`) and/or with an error thrown by `fetch()` API call.
 * https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions[`fetch()` call] may throw an exception (`DOMException` or `TypeError`) when networking error occurs or `fetch()` is configured in wrong way (for example with bad headers). Mind that it was a bit different with jQuery Ajax, where both HTTP error responses (like `404`) and networking errors where handled with single callback being called with `xhr` instance. After switching to `fetch()` API, these errors in promise mode have to be handled in different way:
 ** networking and configuration errors can be handled by attaching a `.catch()` handler to `Jololokia.request()` returned promise. The error will be a `DOMException` or `TypeError`
-** HTTP error responses (where status is different than `200`) can be handled by attaching a `.catch()` handler, where the passed object will be a https://developer.mozilla.org/en-US/docs/Web/API/Response[Response].
+** HTTP error responses (where status is different from `200`) can be handled by attaching a `.catch()` handler, where the passed object will be a https://developer.mozilla.org/en-US/docs/Web/API/Response[Response].
 ** In callback mode, both the exception and failed `Response` objects can be passed to a callback configured with `fetchError` option.
 
 All methods of this library are available via the
@@ -151,13 +151,15 @@ With new Fetch API, there are more types of operations:
 
 * _callback mode_ for compatibility purposes - you have to pass `success` and (optional) `error` callbacks through `options` object
 * _recommended_ JSON method in _promise mode_ when there's no `success` callback passed and `request()` returns a Promise object:
-** for HTTP status 200, it is resolved with the response value, which may be successfull or error Jolokia responses containing JSON data with response or error details obtained from `Response.json()`
+** for HTTP status 200, it is resolved with the response value, which may be successful or error Jolokia responses containing JSON data with response or error details obtained from `Response.json()`
 ** for HTTP status != 200, it throws an exception which is a Fetch `Response` object - user can attach `.catch()` to the promise and analyze the https://developer.mozilla.org/en-US/docs/Web/API/Response[Response] object for headers, status code, etc.
 * _special_ Text method in _promise mode_ when there's no `success` callback, `dataType: "text"` is passed and `request()` returns a Promise object:
 ** for HTTP status 200, it is resolved with the response value, which is plain text response obtained from `Response.text()`.
 ** for HTTP status != 200 it's the same as in _recommended_ JSON method
 * _low level_ Response method in _promise mode_, when `resolve: "response"` is passed with `options` and `request()` returns a Promise object:
 ** for any HTTP status code, the returned promise is resolved with entire https://developer.mozilla.org/en-US/docs/Web/API/Response[Response] object and user is free to call `Response.json()`, `Response.text()`, `Response.blob()` or any method from https://developer.mozilla.org/en-US/docs/Web/API/Response[Response API].
+* Starting from version 2.7.0, there's a new _raw response mode_. When `resolve: "response"`, user may call `response.blob()`, `response.bytes()`, `response.arrayBuffer()`. When `resolve: "default"`, the promise is resolved with the https://developer.mozilla.org/en-US/docs/Web/API/Blob[Blob object].
+** in callback mode, the successful response is still a JSON Object, but the `"value"` field is a Blob instance
 
 Remember - when no `success` callback is passed, the returned Promise has to be configured for resolution:
 
@@ -250,7 +252,7 @@ callback is given, but `success` is available, the error response is printed to 
 console by default.
 
 |`fetchError`
-|A callback invoked when `fetch()` returns a `Response` object with HTTP status different than 200 or simply https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions[throws an exception].
+|A callback invoked when `fetch()` returns a `Response` object with HTTP status different from 200 or simply https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions[throws an exception].
 
 This callback can be specified both in _callback_ and _promise_ mode - both at `request()` time and `Jolokia` instantiation time.
 
@@ -272,9 +274,9 @@ This callback can be specified both in _callback_ and _promise_ mode - both at `
 |`processingParametersInBody`
 |If set to `true`, processing parameters (like `maxDepth`) of "post" requests are sent in the `config`
 of each request in the POST body instead of being added to the URL as query parameters. Values already present
-in the `config` of a request (or of a job registered with the request scheduler) take precedence.
-`mimeType` is always sent as a query parameter, because the agent reads it only from the URL.
-"get" requests have no body, so their processing parameters are always sent as query parameters. +
+in the `config` of a request (or of a job registered with the request scheduler) take precedence. +
+`mimeType`, `rawResponse` and `fileName` parameters are always sent as a query parameters, because the agent reads them only from the URL.
+`GET` requests have no body, so their processing parameters are always sent as query parameters. +
 *Added in jolokia.js 2.6.6*
 
 |`maxDepth`
@@ -304,7 +306,14 @@ error. This works only for certain operations like pattern
 reads.
 
 |`canonicalNaming`
-|Defaults to false for initiali property lists on object names; if set to "true" then canonical (sorted) order of properties will be used.
+|Defaults to false for initial property lists on object names; if set to "true" then canonical (sorted) order of properties will be used.
+
+|`mimeType`
+|Defaults to `application/json` and indicates a desired response type. For non-raw responses this can only be changed to `text/plain`, but with raw responses it may be any valid MIME type.
+
+|`resolve`
+|Defaults to `default`, but can be switched to `response`, so the promise returns entire https://developer.mozilla.org/en-US/docs/Web/API/Response[Response] object to be processed by the caller. +
+*Added in Jolokia 2.1.0*
 
 |`includeRequest`
 |Whether the response object should contain related request object. +
@@ -323,6 +332,14 @@ This may save you time parsing the name yourself. +
 |A flag (defaults to `false`) to enable _optimized list response_. +
 With this flag enabled, `list()` operation returns a bit different structure (that's why we've upgraded protocol version to `8.0`) where some MBeans may _point to_ cached, shared MBeanInfo JSON fragment. This heavily decreases the size of `list()` response. +
 *Added in Jolokia 2.1.0*
+
+|listInterfaces
+|Whether to return a list of all interfaces implemented by MBean classes for list operations. +
+*Added in Jolokia 2.5.0*
+
+|openTypes
+|Whether to include JMX OpenTypes metadata in list responses. +
+*Added in Jolokia 2.5.0*
 
 |`serializeException`
 |If true then in case of an error, the exception itself is returned in
@@ -346,6 +363,15 @@ scheduler (<<js-request-options-table>>)
 then this feature can be used to get the callbacks called
 only if a value is returned. For the normal request, the
 error callback is called which must check the status itself.
+
+|`rawResponse`
+|If set to `true`, Jolokia will return binary data to be processed by the caller. The response is not a JSON response and may use any specified valid MIME type (which defaults to `application/octet-stream`). In Promise mode, a raw response resolves to a https://developer.mozilla.org/en-US/docs/Web/API/Blob[Blob] (or null) object. In Callback mode, `null` or `Blob` is passed as `"value"` in the JSON response. +
+`data`Type is ignored when this option is used. +
+*Added in Jolokia 2.7.0*
+
+|`fileName`
+|Specifies a suggested filename for the response's `Content-Disposition: attachment; filename="..."` header when `rawResponse=true`. +
+*Added in Jolokia 2.7.0*
 |===
 
 [#js-request-sync-async]
@@ -783,7 +809,7 @@ with the scheduler.
 `jolokia.jobs()`:: Return an array of handles for all registered jobs. This array can be freely manipulated, its a copy of
 the handle list.
 
-`jolokia.start(period)`:: Startup the scheduler for requeting the agent every
+`jolokia.start(period)`:: Startup the scheduler for requesting the agent every
 `period` milliseconds. If the scheduler is
 already running, it adapts its scheduling period according
 to the given argument. If no `period` is given,

@@ -25,7 +25,7 @@ The JavaScript client binding provides the following features:
 
 * Synchronous and asynchronous operations
 * Support for JSONP for accessing servers other than the one
-serving the Javscript file
+serving the JavaScript file
 * Support for all Jolokia features like bulk requests or JMX
 proxy calls
 * Simple access methods like `getAttribute` or
@@ -124,7 +124,7 @@ Jetty server will be started with the test application deployed.
 
 In order to simplify development of unit tests, a shell script
 `makeLinks.sh` is included in `examples/client-javascript-test-app` module, which can be used in
-Linux like OS'es to create symbolic links to the JavaScript and HTML
+Linux like operating systems to create symbolic links to the JavaScript and HTML
 files in the source directories. A typical workflow looks
 like:
 
