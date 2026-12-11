@@ -142,7 +142,7 @@ public class WriteHandlerTest {
                 "\"value\":[42,-42]}";
         JSONParser parser = new JSONParser();
         JSONObject data = parser.parse(json, JSONObject.class);
-        JolokiaWriteRequest req = JolokiaRequestFactory.createPostRequest(data, new ProcessingParameters(Collections.emptyMap()));
+        JolokiaWriteRequest req = JolokiaRequestFactory.createPostRequest(data, new ProcessingParameters());
         handler.doHandleSingleServerRequest(getMBeanServer(), req);
     }
 
@@ -152,7 +152,7 @@ public class WriteHandlerTest {
                 "\"value\":[42,-42]}";
         JSONParser parser = new JSONParser();
         JSONObject data = parser.parse(json, JSONObject.class);
-        JolokiaWriteRequest req = JolokiaRequestFactory.createPostRequest(data, new ProcessingParameters(Collections.emptyMap()));
+        JolokiaWriteRequest req = JolokiaRequestFactory.createPostRequest(data, new ProcessingParameters());
         handler.doHandleSingleServerRequest(getMBeanServer(), req);
     }
 }

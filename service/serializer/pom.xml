@@ -86,18 +86,19 @@
               javax.management.openmbean,
               org.w3c.dom,
               <!-- jolokia-json -->
-              org.jolokia.json;version="[2.5,3)",
-              org.jolokia.json.parser;version="[2.5,3)",
+              org.jolokia.json;version="[2.7,3)",
+              org.jolokia.json.parser;version="[2.7,3)",
               <!-- jolokia-core -->
-              org.jolokia.converter.json;version="[2.5,3)",
-              org.jolokia.converter.object;version="[2.5,3)",
-              org.jolokia.core.config;version="[2.5,3)",
-              org.jolokia.core.service.serializer;version="[2.5,3)",
+              org.jolokia.converter.json;version="[2.7,3)",
+              org.jolokia.converter.object;version="[2.7,3)",
+              org.jolokia.converter.types;version="[2.7,3)",
+              org.jolokia.core.config;version="[2.7,3)",
+              org.jolokia.core.service.serializer;version="[2.7,3)",
               <!-- jolokia-server-core -->
-              org.jolokia.server.core.config;version="[2.5,3)",
-              org.jolokia.server.core.service.api;version="[2.5,3)",
-              org.jolokia.server.core.service.serializer;version="[2.5,3)",
-              org.jolokia.server.core.util;version="[2.5,3)",
+              org.jolokia.server.core.config;version="[2.7,3)",
+              org.jolokia.server.core.service.api;version="[2.7,3)",
+              org.jolokia.server.core.service.serializer;version="[2.7,3)",
+              org.jolokia.server.core.util;version="[2.7,3)",
               <!-- OSGi Core -->
               org.osgi.framework;version="[1.8,2)"
             </Import-Package>

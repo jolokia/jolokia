@@ -15,6 +15,7 @@
  */
 package org.jolokia.server.core.util;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -142,6 +143,38 @@ public final class StringUtil {
 
         result.append("${").append(key).append("}");
         return to;
+    }
+
+    private static final String FILENAME_OTHER_CHARACTERS = "@$()-_+. ";
+
+    /**
+     * Check whether the filename specified in request query string can be used with {@code Content-Disposition}
+     * header. Roughly it shouldn't be a path, just base name + extension. Hard limit for length = 128.
+     * @param fileName
+     * @return
+     */
+    public static boolean isFileNameValidForContentDisposition(String fileName) {
+        if (fileName == null || fileName.trim().isEmpty() || fileName.length() > 128 || fileName.contains("..")) {
+            return false;
+        }
+
+        for (int i = 0; i < fileName.length(); i++) {
+            char c = fileName.charAt(i);
+            boolean digitOrAlpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+            boolean nonInitialOther = i > 0 && FILENAME_OTHER_CHARACTERS.indexOf(c) != -1;
+            if (!(digitOrAlpha || nonInitialOther)) {
+                return false;
+            }
+        }
+        int dot = fileName.indexOf('.');
+        String baseName = (dot == -1 ? fileName : fileName.substring(0, dot)).toUpperCase(Locale.ROOT);
+        return !isWindowsReservedDeviceName(baseName);
+    }
+
+    private static boolean isWindowsReservedDeviceName(String base) {
+        return base.equals("CON") || base.equals("PRN") || base.equals("AUX") || base.equals("NUL")
+                || (base.length() == 4 && (base.startsWith("COM") || base.startsWith("LPT"))
+                && base.charAt(3) >= '1' && base.charAt(3) <= '9');
     }
 
 }

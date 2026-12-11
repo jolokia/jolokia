@@ -31,7 +31,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +39,7 @@ import java.util.Set;
 import java.util.UUID;
 import javax.management.AttributeNotFoundException;
 
+import org.jolokia.converter.types.RawData;
 import org.jolokia.core.service.serializer.ValueFaultHandler;
 import org.jolokia.json.JSONObject;
 import org.jolokia.core.util.EscapeUtil;
@@ -108,7 +108,8 @@ public class BeanAccessor implements org.jolokia.converter.json.ObjectAccessor {
      * cache to grow indefinitely - Jolokia serializes some objects (or object graphs) millions times, but these
      * objects use the same classes.
      */
-    private final Set<Class<?>> CACHE_IGNORED = new HashSet<>();
+    private final Set<Class<?>> CACHE_IGNORED
+            = Collections.synchronizedSet(Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
     @Override
     public Class<?> getType() {
@@ -351,6 +352,7 @@ public class BeanAccessor implements org.jolokia.converter.json.ObjectAccessor {
 
         // Up to 2.3.0 we were trying the attribute name directly as method - no longer the case!
         if (pAttribute.method == null) {
+            RawData.closeQuietly(pValue);
             return pFaultHandler.handleException(new AttributeNotFoundException(
                     "No getter known for attribute \"" + pAttribute.name + "\" for class " + pValue.getClass().getName()));
         }
@@ -360,6 +362,7 @@ public class BeanAccessor implements org.jolokia.converter.json.ObjectAccessor {
 //            method.setAccessible(true);
             return pAttribute.method.invoke(pValue);
         } catch (IllegalAccessException | InvocationTargetException e) {
+            RawData.closeQuietly(pValue);
             return pFaultHandler.handleException(new IllegalStateException("Error while extracting " + pAttribute
                     + " from " + pValue,e));
         }

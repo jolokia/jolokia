@@ -435,6 +435,116 @@ For each type of operation, the format of the
 `value` entry is explained in
 <<jolokia-operations>>.
 
+[#raw-responses]
+=== Raw Responses
+
+Jolokia is first and foremost a JSON/HTTP bridge into the JMX MBeanServer, so every successful response is always delivered in JSON format.
+
+There are however some corner cases, where MBean attributes or operations may be of one of these _raw_ types:
+
+* `byte[]` - byte array of determined length
+* `java.io.InputStream` - byte stream of undetermined length
+* `org.jolokia.converter.types.RawData` (new in Jolokia 2.7.0) - dedicated type which can write its content to `java.io.OutputStream`
+
+`byte[]` array is a proper JMX OpenType, but it's serialized to JSON as an array of numbers. `java.io.InputStream` is rather uncommon type for MBeans, but it's not forbidden (at least in local MBean access).
+
+Since Jolokia 2.7.0 we now support `rawResponse` input processing parameter. When an MBean returns one of the above _raw_ values, normal Jolokia response may look like this:
+
+[,json]
+----
+{
+  "request": {
+    "mbean": "jolokia.it:type=service",
+    "attribute": "RawData",
+    "type": "read"
+  },
+  "value": [ 71, 114, 122, 101, 103, 111, 114, 122 ],
+  "status": 200,
+  "timestamp": 1796739136
+}
+----
+
+Such response is delivered by Jolokia with `Content-type: application/json; charset=utf-8`.
+
+When `rawResponse=true` is sent in processing parameters, we may get the actual raw data:
+
+----
+$ curl -i -H'Origin: http://localhost:8080' -H'Content-Type: application/json' \
+    -d '{"type":"read","mbean":"jolokia.it:type=service","attribute":"RawData"}' \
+    http://localhost:8080/jolokia?rawResponse=true
+HTTP/1.1 200 OK
+Connection: close
+Date: Tue, 08 Dec 2026 14:14:50 GMT
+Content-type: application/octet-stream
+Access-control-allow-origin: http://localhost:8080
+Vary: Origin
+Expires: Tue, 08 Dec 2026 13:14:50 GMT
+Content-length: 6
+Cache-control: no-cache
+
+Hello!
+----
+
+By default, such raw responses are delivered with `Content-type: application/octet-stream`. `mimeType` processing parameter may be used to override this value. And only when `rawResponse=true`, `mimeType` may specify other content types than one of `application/json` and `text/plain`.
+
+Finally, a new `fileName` parameter may be used. It accepts a suggestion for the file name to use with this response header:
+
+----
+Content-Disposition: attachment; filename="<suggested-filename>"
+----
+
+Only ASCII characters may be used and just few selected punctuation characters. No _tricks_ like `..` or `%252F` may be used.
+
+NOTE: `rawResponse` and `fileName` can only be specified as request query parameters and are not read from `"config"` field of the POST request.
+
+WARNING: With raw responses and MBean attributes of `java.io.InputStream` (not very common and not recommended), Jolokia tries hard to close these streams in case of errors. But expect leaks if your MBean returns for example a map of ``InputStream``s - whether or not <<paths>> are used.
+
+==== Null, empty and invalid raw responses
+
+Because MBeans that return `byte[]` may return either empty array or just `null`, there must be a way to distinguish these two different raw responses.
+
+When an empty array is returned, Jolokia returns just:
+
+----
+Content-length: 0
+----
+
+When null array is returned, we have one special HTTP response header:
+
+----
+X-jolokia-raw-response-null: 1
+Content-length: 0
+----
+
+This header is correctly recognized by Jolokia Java Client.
+
+When sending `rawResponse=true` with read/exec operation that returns non-raw type (like complex object or plain String value), Jolokia returns JSON Error with HTTP 200 code, but with Jolokia response status 400 (according to rules presented in <<responses>> section).
+
+Here's an example of such response:
+
+[,json]
+----
+HTTP/1.1 200 OK
+Connection: close
+X-jolokia-raw-response-invalid: 1
+Date: Wed, 09 Dec 2026 12:42:00 GMT
+Transfer-encoding: chunked
+Content-type: application/json; charset=utf-8
+Access-control-allow-origin: http://localhost:7778
+Vary: Origin
+Expires: Wed, 09 Dec 2026 11:42:00 GMT
+Cache-control: no-cache
+
+{
+  "error_type":"org.jolokia.server.core.request.BadRequestException",
+  ".error":true,
+  "error":"Can't stream the response as raw data",
+  "status":400
+}
+----
+
+`X-jolokia-raw-response-invalid` response header should be checked (Jolokia Java Client uses it) before attempting to read the expected binary data.
+
 [#paths]
 === Paths
 
@@ -1096,8 +1206,9 @@ and minor version. Changes in the minor version are backward
 compatible to other protocol with the same major
 version. Major version changes incorporate possibly backwards
 incompatible changes. This document describes the Jolokia
-protocol version *`8.0`*.
+protocol version *`8.3`*.
 
+*8.3 (since 2.7.0)*:: New `rawResponse` processing parameter which allows Jolokia to skip serialization of `byte[]` and `InputStream` attributes/results and send them directly as binary data.
 *8.2 (since 2.5.0)*:: New `openTypes` processing parameter for `list` operations to return information about OpenTypes used for MBean attributes and operations. Also error values are unified and contain additional `.error` and `error_type_jmx` fields.
 *8.1 (since 2.4.0)*:: Added new `/config` endpoint where some really basic information is returned (agent id and version and some security declaration (which auth methods are supported)). `/version` endpoint no longer returns values for `username` and `password` properties and returns information about
 used _data updaters_.

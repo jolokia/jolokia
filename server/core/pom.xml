@@ -195,13 +195,15 @@
               jakarta.servlet;version="[5.0,7.0)",
               jakarta.servlet.http;version="[5.0,7.0)",
               <!-- jolokia-json -->
-              org.jolokia.json;version="[2.5,3)",
-              org.jolokia.json.parser;version="[2.5,3)",
+              org.jolokia.json;version="[2.7,3)",
+              org.jolokia.json.parser;version="[2.7,3)",
               <!-- jolokia-core -->
-              org.jolokia.core.api;version="[2.5,3)",
-              org.jolokia.core.config;version="[2.5,3)",
-              org.jolokia.core.service.serializer;version="[2.5,3)",
-              org.jolokia.core.util;version="[2.5,3)",
+              org.jolokia.core.api;version="[2.7,3)",
+              org.jolokia.core.config;version="[2.7,3)",
+              org.jolokia.converter.json;version="[2.7,3)",
+              org.jolokia.converter.types;version="[2.7,3)",
+              org.jolokia.core.service.serializer;version="[2.7,3)",
+              org.jolokia.core.util;version="[2.7,3)",
               <!-- OSGi Core -->
               org.osgi.framework;version="[1.8,2)",
               org.osgi.util.tracker;version="[1.5,2)",

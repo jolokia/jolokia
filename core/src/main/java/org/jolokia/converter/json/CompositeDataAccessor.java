@@ -15,7 +15,6 @@
  */
 package org.jolokia.converter.json;
 
-import java.lang.reflect.InvocationTargetException;
 import java.util.Deque;
 import java.util.LinkedList;
 import javax.management.AttributeNotFoundException;

@@ -157,9 +157,7 @@ public class TabularMBean implements DynamicMBean
     return newValues;
   }
 
-  public Object invoke(String actionName, Object[] params, String[] signature) throws MBeanException,
-      ReflectionException
-  {
+  public Object invoke(String actionName, Object[] params, String[] signature) throws MBeanException {
       if (actionName.equals("update")) {
           return params[1];
       } else {

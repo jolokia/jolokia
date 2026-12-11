@@ -438,7 +438,7 @@ order (== alphabetical sorted) is used or
 registered. Default is `true`
 
 |`MIME_TYPE`
-|Which MIME type to use with the response. only `text/plain` and `application/json` are supported.
+|Which MIME type to use with the response. When not using `RAW_DATA` parameter, only `text/plain` and `application/json` are supported. For raw responses, any valid MIME type may be used. +
 This is not very important for the Java Client.
 
 |`INCLUDE_REQUEST`
@@ -470,6 +470,16 @@ Jolokia Agent has access to a lot of different MBeans of the same MBean interfac
 |Whether the `list` response should return information about ``javax.management.openmbean.OpenType``s used by
 the MBeans. This allows much better insight into the complex data structures used by the MBeans. +
 *Available since Jolokia 2.5.0*
+
+|`RAW_DATA`
+|Whether the _raw_ MBean attributes and operation return values (`byte[]` or `InputStream`) should be streamed directly to HTTP response instead of being serialized to JSON (as arrays of numbers). +
+This parameter is read only from request query string and ignored in `"config"` field of POST requests. +
+*Available since Jolokia 2.5.0*
+
+|`RAW_DATA_FILENAME`
+|When `RAW_DATA` parameter is set to `true`, this parameter may be used to tell Jolokia to return `Content-Disposition: attachment; filename="<filename>"` HTTP response header. +
+This parameter is read only from request query string and ignored in `"config"` field of POST requests. +
+*Available since Jolokia 2.7.0*
 |===
 
 === Implementation specific configuration

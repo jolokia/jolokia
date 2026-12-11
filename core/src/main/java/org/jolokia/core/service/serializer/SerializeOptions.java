@@ -53,14 +53,19 @@ public final class SerializeOptions {
     // extracting of a value fails
     private final ValueFaultHandler faultHandler;
 
+    // whether the top-level data (byte[], InputStream, RawData) should be kept as-is to be sent
+    // as octet stream in HTTP response
+    private final boolean rawData;
+
     // Use a builder to construct this object
     private SerializeOptions(int pMaxDepth, int pMaxCollectionSize, int pMaxObjects, String pSerializeLong,
-                             ValueFaultHandler pFaultHandler) {
+                             boolean pRawData, ValueFaultHandler pFaultHandler) {
         maxDepth = pMaxDepth;
         maxCollectionSize = pMaxCollectionSize;
         maxObjects = pMaxObjects;
         faultHandler = pFaultHandler;
         serializeLong = pSerializeLong;
+        rawData = pRawData;
     }
 
     /**
@@ -112,10 +117,14 @@ public final class SerializeOptions {
         return faultHandler;
     }
 
-    // ===================================================================================
+    public boolean rawData() {
+        return rawData;
+    }
+
+// ===================================================================================
 
     /**
-     * Builder for constructing a convert options objects
+     * Builder for constructing a convert options objects. Not reusable.
      */
     public static class Builder {
 
@@ -131,6 +140,8 @@ public final class SerializeOptions {
 
         private ValueFaultHandler faultHandler;
         private boolean useAttributeFilter;
+
+        private boolean rawData = false;
 
         /**
          * Default constructor using default hard limits
@@ -154,6 +165,15 @@ public final class SerializeOptions {
             hardMaxObjects = pHardMaxObjects;
             serializeLong = "number";
             faultHandler = ValueFaultHandler.THROWING_VALUE_FAULT_HANDLER;
+        }
+
+        public Builder(Builder templateBuilder) {
+            this(templateBuilder.hardMaxDepth, templateBuilder.hardMaxCollectionSize, templateBuilder.hardMaxObjects);
+            this.maxDepth = 0;
+            this.maxCollectionSize = 0;
+            this.maxObjects = 0;
+            this.useAttributeFilter = false;
+            this.rawData = false;
         }
 
         /**
@@ -231,6 +251,11 @@ public final class SerializeOptions {
             return this;
         }
 
+        public Builder rawData(boolean pRawData) {
+            rawData = pRawData;
+            return this;
+        }
+
         /**
          * Build the convert options and reset this builder
          *
@@ -240,12 +265,7 @@ public final class SerializeOptions {
             ValueFaultHandler handler = useAttributeFilter ?
                     new PathAttributeFilterValueFaultHandler(faultHandler) :
                     faultHandler;
-            SerializeOptions opts = new SerializeOptions(maxDepth,maxCollectionSize,maxObjects,serializeLong,handler);
-            maxDepth = 0;
-            maxCollectionSize = 0;
-            maxObjects = 0;
-            serializeLong = "number";
-            return opts;
+            return new SerializeOptions(maxDepth, maxCollectionSize, maxObjects, serializeLong, rawData, handler);
         }
 
         // =================================================================================================

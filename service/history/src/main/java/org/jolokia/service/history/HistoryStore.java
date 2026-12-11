@@ -6,6 +6,9 @@ import java.util.*;
 import javax.management.MalformedObjectNameException;
 import javax.management.ObjectName;
 
+import org.jolokia.converter.json.ObjectToJsonConverter;
+import org.jolokia.converter.types.RawData;
+import org.jolokia.server.core.config.ConfigKey;
 import org.jolokia.server.core.request.*;
 import org.jolokia.server.core.util.RequestType;
 import org.jolokia.json.JSONObject;
@@ -91,7 +94,7 @@ public class HistoryStore {
      * object so the ownership of this object goes over to the callee.
      *
      * @param pKey history key
-     * @param pHistoryLimit limit to apply or <code>null</code> if no history should be recored for this entry
+     * @param pHistoryLimit limit to apply or <code>null</code> if no history should be recorded for this entry
      */
     public synchronized void configure(HistoryKey pKey, HistoryLimit pHistoryLimit) {
         // Remove entries if set to null
@@ -144,8 +147,40 @@ public class HistoryStore {
         @SuppressWarnings("unchecked")
         HistoryUpdater<JolokiaRequest> updater = (HistoryUpdater<JolokiaRequest>) historyUpdaters.get(type);
         if (updater != null) {
-            updater.updateHistory(pJson,pJmxReq,timestamp);
+            if (pJmxReq.getParameterAsBool(ConfigKey.RAW_DATA)) {
+                // we should not store the raw data in history, but we should ignore non-raw values
+                // (which will be handled up the stack as errors)
+                if (pJson.get("value") == null || ObjectToJsonConverter.isRawType(pJson.get("value").getClass())) {
+                    updater.updateHistory(createMasked(pJson), pJmxReq, timestamp);
+                }
+            } else {
+                updater.updateHistory(pJson, pJmxReq, timestamp);
+            }
         }
+    }
+
+    private static JSONObject createMasked(JSONObject pJson) {
+        final JSONObject masked = new JSONObject();
+        pJson.forEach((key, value) -> {
+            if (!KEY_VALUE.equals(key)) {
+                masked.put(key, value);
+            } else {
+                if (value instanceof byte[] array) {
+                    masked.put(KEY_VALUE, "byte array, size=" + array.length);
+                } else if (value instanceof InputStream) {
+                    masked.put(KEY_VALUE, "byte stream");
+                } else if (value instanceof RawData raw) {
+                    if (raw.length() != -1) {
+                        masked.put(KEY_VALUE, "byte array, size=" + raw.length());
+                    } else {
+                        masked.put(KEY_VALUE, "byte stream");
+                    }
+                } else {
+                    masked.put(key, null);
+                }
+            }
+        });
+        return masked;
     }
 
     /**

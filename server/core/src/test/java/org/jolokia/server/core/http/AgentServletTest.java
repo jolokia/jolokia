@@ -699,6 +699,7 @@ public class AgentServletTest {
                     expect(request.getHeader("Forwarded")).andReturn(null);
                     expect(request.getRemoteAddr()).andThrow(new IllegalStateException());
                     expect(request.getPathInfo()).andReturn(null).anyTimes();
+                    expect(request.getParameterMap()).andReturn(null).anyTimes();
                 },
                 getTextPlainResponseSetup());
         expect(request.getParameter(ConfigKey.MIME_TYPE.getKeyValue())).andReturn("text/plain");

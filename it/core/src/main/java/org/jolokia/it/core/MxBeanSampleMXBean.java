@@ -38,6 +38,8 @@ public interface MxBeanSampleMXBean {
     Map<String,Long> getMap();
     void setMap(Map<String,Long> pMap);
 
+    Map<String, byte[]> getMapOfArrays();
+
     int exec(long arg);
     int exec(ComplexTestData arg);
 

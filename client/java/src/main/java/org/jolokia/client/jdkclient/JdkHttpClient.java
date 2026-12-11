@@ -47,6 +47,7 @@ import org.jolokia.client.request.JolokiaRequest;
 import org.jolokia.client.response.JolokiaResponse;
 import org.jolokia.client.spi.HttpClientSpi;
 import org.jolokia.client.spi.HttpHeader;
+import org.jolokia.converter.types.RawData;
 import org.jolokia.json.JSONArray;
 import org.jolokia.json.JSONObject;
 import org.jolokia.json.JSONStructure;
@@ -79,7 +80,8 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
         // JDK HTTP request from Jolokia request
         HttpRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        return execute(httpRequest, pRequest, pRequest.getType().getValue());
+        boolean raw = parameters != null && Boolean.parseBoolean(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -89,7 +91,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
         // JDK HTTP request from bulk Jolokia request
         HttpRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk");
+        return execute(httpRequest, "bulk", false);
     }
 
     @Override
@@ -229,11 +231,11 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
      * Private method that sends already prepared {@link HttpRequest HTTP requests}.
      *
      * @param httpRequest
-     * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
+     * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType) throws JolokiaException {
+    private JSONStructure execute(HttpRequest httpRequest, String requestType, boolean raw) throws JolokiaException {
         // Response to be handled/returned as InputStream
         HttpResponse.BodyHandler<InputStream> responseHandler = HttpResponse.BodyHandlers.ofInputStream();
         try {
@@ -242,6 +244,7 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
 
             if (errorCode != 200) {
                 // no need to parse, because Jolokia JSON responses for errors are sent with HTTP 200 code
+                closeQuietly(response);
                 throw new JolokiaHttpException("HTTP error " + errorCode + " sending " + requestType + " Jolokia request", errorCode);
             }
 
@@ -249,11 +252,17 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
             InputStream stream = response.body();
             if (stream != null) {
                 try (InputStream body = stream) {
-                    Optional<String> encoding = response.headers().firstValue("Content-Encoding");
-                    if (encoding.isEmpty()) {
-                        encoding = Optional.of((config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset()).name());
+                    String encoding = determineEncoding(response);
+                    if (isRawResponseInvalid(response)) {
+                        // Expect error JSON, so deserialize properly
+                        raw = false;
                     }
-                    return HttpUtil.parseJsonResponse(body, Charset.forName(encoding.get()));
+                    if (raw && isRawResponseNull(response)) {
+                        // special treatment of null byte[] response from JMX attribute or operation
+                        return HttpUtil.parseJsonResponse(null, null, true);
+                    } else {
+                        return HttpUtil.parseJsonResponse(body, Charset.forName(encoding), raw);
+                    }
                 } catch (ParseException e) {
                     // JSON parsing error - convert to Jolokia exception
                     String errorType = e.getClass().getName();
@@ -282,6 +291,31 @@ public class JdkHttpClient implements HttpClientSpi<HttpClient> {
             Thread.currentThread().interrupt();
             throw new JolokiaException("Interrupted while sending " + requestType + " Jolokia request", e);
         }
+    }
+
+    private static void closeQuietly(HttpResponse<InputStream> response) {
+        try {
+            InputStream body = response.body();
+            if (body != null) {
+                body.close();
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    private String determineEncoding(HttpResponse<InputStream> response) {
+        Optional<String> encoding = response.headers().firstValue("Content-Encoding");
+        return encoding.orElseGet(() -> (config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset()).name());
+    }
+
+    private boolean isRawResponseInvalid(HttpResponse<InputStream> response) {
+        Optional<String> invalidRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+        return invalidRawResponse.orElse("0").equals("1");
+    }
+
+    private boolean isRawResponseNull(HttpResponse<InputStream> response) {
+        Optional<String> nullRawResponse = response.headers().firstValue(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+        return nullRawResponse.orElse("0").equals("1");
     }
 
 }

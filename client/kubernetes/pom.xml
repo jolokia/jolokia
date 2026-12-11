@@ -119,19 +119,20 @@
             <Import-Package>
               <!-- JDK -->
               javax.management.remote,
+              javax.net.ssl,
               <!-- jolokia-json -->
-              org.jolokia.json;version="[2.5,3)",
-              org.jolokia.json.parser;version="[2.5,3)",
+              org.jolokia.json;version="[2.7,3)",
+              org.jolokia.json.parser;version="[2.7,3)",
               <!-- jolokia-client-java -->
-              org.jolokia.client;version="[2.5,3)",
-              org.jolokia.client.exception;version="[2.5,3)",
-              org.jolokia.client.request;version="[2.5,3)",
-              org.jolokia.client.response;version="[2.5,3)",
-              org.jolokia.client.spi;version="[2.5,3)",
+              org.jolokia.client;version="[2.7,3)",
+              org.jolokia.client.exception;version="[2.7,3)",
+              org.jolokia.client.request;version="[2.7,3)",
+              org.jolokia.client.response;version="[2.7,3)",
+              org.jolokia.client.spi;version="[2.7,3)",
               <!-- jolokia-client-jmx-adapter -->
-              org.jolokia.client.jmxadapter;version="[2.5,3)",
+              org.jolokia.client.jmxadapter;version="[2.7,3)",
               <!-- jolokia-server-core -->
-              org.jolokia.server.core.util;version="[2.5,3)",
+              org.jolokia.server.core.util;version="[2.7,3)",
               <!-- fabric8:kubernetes-model-core -->
               io.fabric8.kubernetes.api.model,
               <!-- fabric8:kubernetes-client-api, fabric8:kubernetes-client-api (even if 7.3 is not OSGi aware...) -->
@@ -139,8 +140,12 @@
               io.fabric8.kubernetes.client.dsl,
               io.fabric8.kubernetes.client.dsl.internal,
               io.fabric8.kubernetes.client.http,
+              io.fabric8.kubernetes.client.internal,
+              io.fabric8.kubernetes.client.utils,
               <!-- okhttp (even if it's not OSGi and brings Kotlin runtime...) -->
-              okhttp3
+              okhttp3,
+              <!-- needed after exporting io.fabric8.kubernetes.client.http -->
+              org.slf4j;version="[2.0,3)";resolution:=optional,
             </Import-Package>
             <Export-Package>
               org.jolokia.kubernetes.client,

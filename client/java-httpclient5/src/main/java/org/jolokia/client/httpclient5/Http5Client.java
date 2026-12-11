@@ -38,6 +38,7 @@ import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ConnectionRequestTimeoutException;
 import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpHost;
@@ -56,6 +57,7 @@ import org.jolokia.client.request.HttpMethod;
 import org.jolokia.client.request.JolokiaRequest;
 import org.jolokia.client.response.JolokiaResponse;
 import org.jolokia.client.spi.HttpClientSpi;
+import org.jolokia.converter.types.RawData;
 import org.jolokia.json.JSONArray;
 import org.jolokia.json.JSONObject;
 import org.jolokia.json.JSONStructure;
@@ -98,7 +100,8 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequest(pRequest, method, parameters, targetConfig);
 
-        return execute(httpRequest, pRequest, pRequest.getType().getValue());
+        boolean raw = parameters != null && Boolean.parseBoolean(parameters.get(JolokiaQueryParameter.RAW_DATA));
+        return execute(httpRequest, pRequest.getType().getValue(), raw);
     }
 
     @Override
@@ -107,7 +110,7 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
             throws JolokiaException {
         HttpUriRequest httpRequest = prepareRequests(pRequests, parameters, targetConfig);
 
-        return execute(httpRequest, null, "bulk");
+        return execute(httpRequest, "bulk", false);
     }
 
     @Override
@@ -209,11 +212,11 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
      * Private method that sends already prepared {@link HttpUriRequest HTTP requests}.
      *
      * @param httpRequest
-     * @param jolokiaRequest request being sent over HTTP - could be null for bulk requests
      * @param requestType    for logging purpose
+     * @param raw            whether to expect raw result and put byte array under {@code value} field of the response
      * @return
      */
-    private JSONStructure execute(HttpUriRequest httpRequest, JolokiaRequest jolokiaRequest, String requestType) throws JolokiaException {
+    private JSONStructure execute(HttpUriRequest httpRequest, String requestType, boolean raw) throws JolokiaException {
         HttpClientContext httpContext = null;
         Credentials credentials = credentialsProvider.getCredentials(targetAuthScope, null);
         if (credentials instanceof UsernamePasswordCredentials basicAuth) {
@@ -224,32 +227,9 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
                 .build();
         }
 
-        HttpClientResponseHandler<ProcessedResponse> responseHandler = new HttpClientResponseHandler<>() {
-            @Override
-            public ProcessedResponse handleResponse(ClassicHttpResponse response) throws IOException {
-                HttpEntity entity = response.getEntity();
-                try {
-                    Charset encoding;
-                    String contentEncoding = entity == null ? null : entity.getContentEncoding();
-                    if (contentEncoding == null) {
-                        encoding = config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset();
-                    } else {
-                        encoding = Charset.forName(contentEncoding);
-                    }
-                    if (entity != null && entity.getContent() != null) {
-                        JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding);
-                        return new ProcessedResponse(response, json, null, response.getCode());
-                    }
-                    // nothing to parse, but no exception...
-                    return new ProcessedResponse(response, null, null, response.getCode());
-                } catch (ParseException e) {
-                    return new ProcessedResponse(response, null, e, response.getCode());
-                }
-            }
-        };
-
         try {
-            ProcessedResponse response = client.execute(httpRequest, httpContext, responseHandler);
+            ProcessedResponse response = client.execute(httpRequest, httpContext,
+                    new ProcessedResponseHttpClientResponseHandler(raw));
             int errorCode = response.code();
 
             if (errorCode != 200) {
@@ -288,6 +268,27 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
         }
     }
 
+    private Charset determineEncoding(HttpEntity entity) {
+        Charset encoding;
+        String contentEncoding = entity == null ? null : entity.getContentEncoding();
+        if (contentEncoding == null) {
+            encoding = config.contentCharset() == null ? StandardCharsets.ISO_8859_1 : config.contentCharset();
+        } else {
+            encoding = Charset.forName(contentEncoding);
+        }
+        return encoding;
+    }
+
+    private boolean isRawResponseInvalid(ClassicHttpResponse response) {
+        Header invalidRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_INVALID);
+        return invalidRawResponse != null && invalidRawResponse.getValue().equals("1");
+    }
+
+    private boolean isRawResponseNull(ClassicHttpResponse response) {
+        Header nullRawResponse = response.getFirstHeader(RawData.JOLOKIA_RAW_RESPONSE_NULL);
+        return nullRawResponse != null && nullRawResponse.getValue().equals("1");
+    }
+
     /**
      * A tuple representing initial processing of the HTTP response. It is created when there's no connection/IO
      * error and we got something that <em>may</em> be parsed as JSON. But eventually we may have a parsing error
@@ -298,6 +299,41 @@ public class Http5Client implements HttpClientSpi<HttpClient> {
      * @param code
      */
     private record ProcessedResponse(ClassicHttpResponse response, JSONStructure json, ParseException exception, int code) {
+    }
+
+    private class ProcessedResponseHttpClientResponseHandler implements HttpClientResponseHandler<ProcessedResponse> {
+        private final boolean expectRaw;
+
+        public ProcessedResponseHttpClientResponseHandler(boolean expectRaw) {
+            this.expectRaw = expectRaw;
+        }
+
+        @Override
+        public ProcessedResponse handleResponse(ClassicHttpResponse response) throws IOException {
+            final boolean[] expectRaw = { this.expectRaw };
+            HttpEntity entity = response.getEntity();
+            try {
+                Charset encoding = determineEncoding(entity);
+                if (isRawResponseInvalid(response)) {
+                    // Expect error JSON instead of binary data, so deserialize properly
+                    expectRaw[0] = false;
+                }
+                if (expectRaw[0] && isRawResponseNull(response)) {
+                    // special treatment of null byte[] response from JMX attribute or operation
+                    JSONStructure json = HttpUtil.parseJsonResponse(null, null, true);
+                    return new ProcessedResponse(response, json, null, response.getCode());
+                } else {
+                    if (entity != null && entity.getContent() != null) {
+                        JSONStructure json = HttpUtil.parseJsonResponse(entity.getContent(), encoding, expectRaw[0]);
+                        return new ProcessedResponse(response, json, null, response.getCode());
+                    }
+                }
+                // nothing to parse, but no exception...
+                return new ProcessedResponse(response, null, null, response.getCode());
+            } catch (ParseException e) {
+                return new ProcessedResponse(response, null, e, response.getCode());
+            }
+        }
     }
 
 }

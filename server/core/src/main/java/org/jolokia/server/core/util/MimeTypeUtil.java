@@ -49,6 +49,77 @@ public class MimeTypeUtil {
     }
 
     /**
+     * Checks whether the mime type coming from {@link org.jolokia.server.core.config.ConfigKey#MIME_TYPE} is not
+     * malicious.
+     * @param pRequestMimeType
+     * @return
+     */
+    public static boolean isValidRawMimeType(String pRequestMimeType) {
+        // See https://www.iana.org/assignments/media-types
+        // the longest mime types I found are (length = 84):
+        //  - application/vnd.openxmlformats-officedocument.wordprocessingml.document.glossary+xml
+        //  - application/vnd.openxmlformats-officedocument.spreadsheetml.volatileDependencies+xml
+        //  - application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml
+        // https://datatracker.ietf.org/doc/html/rfc6838#section-4.2:
+        // > <type-name> and <subtype-name> SHOULD be limited to 64 characters.
+
+        if (pRequestMimeType == null) {
+            return false;
+        }
+
+        // one and only one slash
+        int len = pRequestMimeType.length();
+        int slash = pRequestMimeType.indexOf('/');
+        if (slash <= 0 || slash == len - 1 || pRequestMimeType.indexOf('/', slash + 1) >= 0) {
+            return false;
+        }
+
+        int sLen = len - slash - 1;
+
+        if (slash > 64 || sLen > 84) {
+            return false;
+        }
+
+        // no multipart types here
+        if (pRequestMimeType.regionMatches(true, 0, "message/", 0, 8)
+                || pRequestMimeType.regionMatches(true, 0, "multipart/", 0, 10 )) {
+            return false;
+        }
+
+        // we don't allow parameters, so ';' is invalid
+        // https://datatracker.ietf.org/doc/html/rfc822#section-3.3
+        // https://datatracker.ietf.org/doc/html/rfc6838#section-4.2 - a bit more strict, only [a-zA-Z0-9._+-]
+
+        // check type
+        for (int i = 0; i < slash; i++) {
+            if (!isDigitOrAlpha(pRequestMimeType.charAt(i))) {
+                return false;
+            }
+        }
+        // check subtype
+        for (int i = slash + 1; i < slash + 1 + sLen; i++) {
+            char c = pRequestMimeType.charAt(i);
+            if (i > slash + 1 && (c == '.' || c == '-' || c == '_' || c == '+')) {
+                continue;
+            }
+            if (!isDigitOrAlpha(c)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static boolean isDigitOrAlpha(char c) {
+        if (c >= '0' && c <= '9') {
+            // DIGIT
+            return true;
+        }
+        // ALPHA
+        return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
+    }
+
+    /**
      * Gets the content type and charset from the HTTP header
      * @param contentTypeHeader
      * @return

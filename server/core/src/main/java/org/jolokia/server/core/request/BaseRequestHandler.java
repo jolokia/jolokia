@@ -64,12 +64,13 @@ public abstract class BaseRequestHandler {
      * @param pParameterMap params to extra. A parameter {@link ConfigKey#PATH_QUERY_PARAM} is used as extra path info
      * @return the processing parameters
      */
-    public ProcessingParameters getProcessingParameter(Map<String, String[]> pParameterMap) throws BadRequestException {
+    public static ProcessingParameters getProcessingParameter(JolokiaContext jolokiaContext,
+                                                              Map<String, String[]> pParameterMap) throws BadRequestException {
         Map<ConfigKey, String> config = new HashMap<>();
         if (pParameterMap != null) {
             extractRequestParameters(config, pParameterMap);
             validateRequestParameters(config);
-            extractDefaultRequestParameters(config);
+            extractDefaultRequestParameters(jolokiaContext, config);
         }
         return new ProcessingParameters(config);
     }
@@ -77,7 +78,7 @@ public abstract class BaseRequestHandler {
     /**
      * Extract configuration parameters from the given HTTP request parameters
      */
-    protected void extractRequestParameters(Map<ConfigKey, String> pConfig, Map<String, String[]> pParameterMap) {
+    protected static void extractRequestParameters(Map<ConfigKey, String> pConfig, Map<String, String[]> pParameterMap) {
         for (Map.Entry<String, String[]> entry : pParameterMap.entrySet()) {
             String[] values = entry.getValue();
             if (values != null && values.length > 0) {
@@ -96,7 +97,7 @@ public abstract class BaseRequestHandler {
      *
      * @param config
      */
-    protected void validateRequestParameters(Map<ConfigKey, String> config) throws BadRequestException {
+    protected static void validateRequestParameters(Map<ConfigKey, String> config) throws BadRequestException {
         // parameters that may be passed with HTTP request:
         //  + callback
         //  + canonicalNaming
@@ -111,8 +112,13 @@ public abstract class BaseRequestHandler {
         //  + maxObjects
         //  + mimeType
         //  + p
+        //  + raw
+        //  + filename
         //  + serializeException
         //  + serializeLong
+
+        String rawValue = config.get(ConfigKey.RAW_DATA);
+        boolean raw = Boolean.parseBoolean(rawValue);
         for (Map.Entry<ConfigKey, String> e : config.entrySet()) {
             ConfigKey key = e.getKey();
             String value = e.getValue();
@@ -147,7 +153,7 @@ public abstract class BaseRequestHandler {
                     if (!("number".equals(v) || "string".equals(v))) {
                         throw new BadRequestException("Invalid value of " + ConfigKey.SERIALIZE_LONG.getKeyValue() + " parameter");
                     }
-                } else if (key == ConfigKey.MIME_TYPE) {
+                } else if (key == ConfigKey.MIME_TYPE && !raw) {
                     String v = value.trim().toLowerCase();
                     boolean ok = false;
                     for (String accepted : MimeTypeUtil.ACCEPTED_MIME_TYPES) {
@@ -166,7 +172,7 @@ public abstract class BaseRequestHandler {
 
     // Add from the global configuration all request relevant parameters which have not
     // already been set in the given map
-    protected void extractDefaultRequestParameters(Map<ConfigKey, String> pConfig) {
+    protected static void extractDefaultRequestParameters(JolokiaContext jolokiaCtx, Map<ConfigKey, String> pConfig) {
         Set<ConfigKey> globalRequestConfigKeys = jolokiaCtx.getConfigKeys();
         for (ConfigKey key : globalRequestConfigKeys) {
             if (key.isRequestConfig() && !pConfig.containsKey(key)) {
@@ -304,7 +310,7 @@ public abstract class BaseRequestHandler {
      * @param pJmxReq    request from where to get processing options
      * @return the json representation
      */
-    protected JSONObject getErrorJSON(int pErrorCode, Throwable pExp, JolokiaRequest pJmxReq) {
+    public JSONObject getErrorJSON(int pErrorCode, Throwable pExp, JolokiaRequest pJmxReq) {
         if (jolokiaCtx.isDebug()) {
             jolokiaCtx.error("Error " + pErrorCode, pExp);
         }
