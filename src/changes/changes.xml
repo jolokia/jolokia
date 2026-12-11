@@ -23,6 +23,26 @@
     <author email="roland@jolokia.org">Roland Huß</author>
   </properties>
   <body>
+    <release version="2.7.0" description="Release 2.7.0" date="2026-12-11">
+      <action dev="ggrzybek" type="add" issue="1089">
+        Externalize configuration of "internal" Jolokia JAAS principal
+      </action>
+      <action dev="ggrzybek" type="fix" issue="1090">
+        2.6.4+ rejects POST to context/read (400 "POST requests should be sent to root Jolokia URL"), breaks Telegraf jolokia2_agent
+      </action>
+      <action dev="GChuf" type="add" issue="1088">
+        Optionally send processing parameters in the POST body
+      </action>
+      <action dev="ggrzybek" type="add" issue="1078">
+        Support configuring Jolokia security policies through Spring Boot properties/YAML
+      </action>
+      <action dev="ggrzybek" type="add" issue="918">
+        Special handling for byte[] returned by read/exec operation
+      </action>
+      <action dev="ggrzybek" type="add" issue="1102">
+        Allow Jolokia JS client to use raw types
+      </action>
+    </release>
     <release version="2.6.5" description="Release 2.6.5" date="2026-11-02">
       <action dev="ggrzybek" type="fix" issue="1071">
         AgentServlet rejects POST with "application/json; charset=UTF-8" since 2.6.4

@@ -602,6 +602,7 @@ public Restrictor customRestrictor() {
 }
 ----
 
+[#jolokia-jaas-usage]
 == Jolokia JAAS usage
 
 https://docs.oracle.com/en/java/javase/17/security/java-authentication-authorization-service-jaas-reference-guide.html[JAAS - Java Authentication and Authorization Service] is a Java implementation of https://en.wikipedia.org/wiki/Pluggable_Authentication_Module[PAM - Pluggable Authentication Modules].

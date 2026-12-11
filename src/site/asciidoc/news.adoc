@@ -15,6 +15,41 @@
 ////
 == News
 
+=== Jolokia 2.7.0 released
+
+[.news-date]
+2026-12-11
+
+We're happy to announce an end-of-2026 release of Jolokia 2.7.0 (almost 3 years after Jolokia 2.0.0)!
+
+Jolokia 2.6.4 was released with a little breaking change, where POST requests with additional _path info_ were rejected with HTTP 400 code. This version introduces an `acceptLegacyPostUrls` option which can be used by projects where this breaking change was a problem. This option defaults to `false` by default.
+
+A big feature added to version 2.7.0 is a support for _raw responses_. This may sound exotic and strange, because Jolokia was supporting `byte[]` attributes since its initial release. However one special JMX method is a reason we've improved it. And this method is:
+
+[,source]
+----
+byte[] jdk.management.jfr.FlightRecorderMXBean.readStream()
+----
+
+With a new `rawResponse=true` processing parameter, Jolokia returns actual octet stream of bytes instead of:
+
+[,source]
+----
+{
+  "status": 200,
+  "value": [ ... each byte as a number in this array ...]
+}
+----
+
+Jolokia became a good JAAS participant in environments with strict security checking. New configuration options related to JAAS principal classes and names can be used. Jolokia will access `MBeanServer` as a JAAS subject with deployment-specific principals and roles. This is important when using https://artemis.apache.org/components/artemis/documentation/latest/management.html#jmx-authorization-in-broker-xml[Apache Artemis JMX authorization in broker.xml]. +
+See https://jolokia.org/reference/html/manual/security.html#jolokia-jaas-usage[Jolokia JAAS usage] section of the reference documentation for more details.
+
+Thanks https://github.com/GChuf[Gašper Čefarin] for the https://github.com/jolokia/jolokia/pull/1088[improvement of processing parameters usage in Jolokia JavaScript client]!
+
+And finally thank you https://github.com/now-start[Seongho Mun] for making it easier to https://github.com/jolokia/jolokia/issues/1078[configure CORS in Jolokia Spring Boot applications].
+
+Refer to https://jolokia.org/changes-report.html#a2.7.0[changelog] and https://github.com/jolokia/jolokia/releases/tag/v2.7.0[GitHub release notes] for more details.
+
 === Jolokia 2.6.5 released
 
 [.news-date]
