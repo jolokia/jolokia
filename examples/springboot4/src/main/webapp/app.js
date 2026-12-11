@@ -49,22 +49,63 @@ document.addEventListener("DOMContentLoaded", () => {
             debug(JSON.stringify(j))
         })
     }
+
     function statsSpring() {
         j.getAttribute("jolokia.example:type=SpringManagedResource", "Statistics").then(j => {
             debug(JSON.stringify(j))
         })
     }
+
     function statsJsonMBean() {
         j.getAttribute("jolokia.example:type=JsonMBean", "Statistics").then(j => {
             debug(JSON.stringify(j))
         })
     }
+
     function setStatsJsonMBean() {
         const data = document.getElementById("statistics-editor").value
         j.setAttribute("jolokia.example:type=JsonMBean", "Statistics", data).then(j => {
             debug(`Value changed from ${JSON.stringify(j)} to ${data}`)
         }).catch(e => {
             debug(`Error: ${e}`)
+        })
+    }
+
+    function rawData() {
+        j.request(
+            { type: "read", mbean: "jolokia.example:type=JsonMBean", attribute: "ReallyRawData" },
+            { method: "post", resolve: "response", rawResponse: true }
+        ).then(async (response) => {
+            const blob = await response.blob()
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement("a")
+            link.href = url
+            link.download = "structure.der"
+            link.textContent = "Fetch DER data using URL.createObjectURL(blob)"
+            const wrapper = document.getElementById("for-dynamic-button");
+            wrapper.innerHTML = ""
+            wrapper.appendChild(link)
+            wrapper.classList.add("active")
+        })
+        j.request(
+            { type: "read", mbean: "jolokia.example:type=JsonMBean", attribute: "RawData" },
+            { method: "post", rawResponse: true }
+        ).then(async (blob) => {
+            const bytes = await blob.bytes()
+            debug(`Hex bytes from blob.bytes(): ${bytes.toHex()}`)
+            debug(`Base64 bytes from blob.bytes(): ${bytes.toBase64()}`)
+            const text = await blob.text()
+            debug(`Text from blob.text(): ${text}`)
+        })
+        j.request(
+            { type: "read", mbean: "jolokia.example:type=JsonMBean", attribute: "Statistics" },
+            { method: "post", rawResponse: true }
+        ).then(r => {
+            if (Jolokia.isResponseError(r)) {
+                debug(`Error when asking for raw response of non-raw data: ${r.error_type}: ${r.error}`)
+            }
+        }).catch(e => {
+            debug(`Error when asking for raw response of non-raw data: ${e}`)
         })
     }
 
@@ -77,4 +118,5 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("stats-spring").addEventListener("click", statsSpring)
     document.getElementById("stats-json").addEventListener("click", statsJsonMBean)
     document.getElementById("set-stats-json").addEventListener("click", setStatsJsonMBean)
+    document.getElementById("raw-data").addEventListener("click", rawData)
 })

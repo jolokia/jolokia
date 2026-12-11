@@ -68,9 +68,10 @@ type RequestArguments = {
   fetchErrorCb?: FetchErrorCallback
   // processing parameters to add to the `config` of each request in the POST body (instead of to the URL)
   config?: ProcessingParameters
+  rawResponse?: boolean
 }
 
-const CLIENT_VERSION = "2.6.1"
+const CLIENT_VERSION = "2.7.0"
 
 /**
  * Default parameters for GET and POST requests
@@ -96,7 +97,16 @@ const PROCESSING_PARAMS: string[] = [
   "canonicalNaming",
   "includeRequest",
   "ifModifiedSince",
-  "listCache"
+  "listCache",
+  "listInterfaces",
+  "openTypes"
+]
+
+// Processing parameters which can be sent only in URL (even if POST body contains "config" field)
+const URL_ONLY_PROCESSING_PARAMS: string[] = [
+    "mimeType",
+    "rawResponse",
+    "fileName"
 ]
 
 /**
@@ -140,7 +150,7 @@ const Jolokia = function (this: IJolokia, config: JolokiaConfiguration | string)
   // Public API (instance methods that may use function-scoped state)
 
   this.request = async function (request: JolokiaRequest | JolokiaRequest[], params?: RequestOptions):
-    Promise<string | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response | undefined> {
+    Promise<string | null | Blob | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response | undefined> {
 
     // calculation of arguments. jobs will have this function called once to skip it for consecutive calls
     const args = prepareRequest(request, agentOptions, params)
@@ -598,9 +608,8 @@ function prepareRequest(request: JolokiaRequest | JolokiaRequest[], agentOptions
   } else {
     url = addProcessingParametersToURL(url, opts)
   }
-  if (opts.mimeType != null) {
-    url += (url.indexOf("?") > 0 ? "&" : "?") + "mimeType=" + opts.mimeType
-  }
+  // URL only parameters that can't be read from POST JSON body
+  url = addURLOnlyProcessingParametersToURL(url, opts)
 
   // preemptive basic authentication if window.btoa is available
   // otherwise, if "WWW-Authenticate: Basic realm='realm-name'" is returned, native browser popup may be displayed
@@ -646,7 +655,7 @@ function prepareRequest(request: JolokiaRequest | JolokiaRequest[], agentOptions
     fetchErrorCb = opts.fetchError
   }
 
-  return { url, fetchOptions, dataType: opts.dataType, resolve: opts.resolve, successCb, errorCb, fetchErrorCb, config }
+  return { url, fetchOptions, dataType: opts.dataType, resolve: opts.resolve, successCb, errorCb, fetchErrorCb, config, rawResponse: opts.rawResponse }
 }
 
 /**
@@ -654,8 +663,8 @@ function prepareRequest(request: JolokiaRequest | JolokiaRequest[], agentOptions
  * @param args arguments used to control `fetch()` call
  */
 async function performRequest(args: RequestArguments):
-  Promise<string | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response | undefined> {
-  const { url, fetchOptions, dataType, resolve, successCb, errorCb, fetchErrorCb } = args
+    Promise<string | null | Blob | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response | undefined> {
+  const { url, fetchOptions, dataType, resolve, successCb, errorCb, fetchErrorCb, rawResponse } = args
 
   if (successCb && errorCb) {
     // callback mode
@@ -672,6 +681,22 @@ async function performRequest(args: RequestArguments):
           fetchErrorCb?.(response, response.statusText)
           return undefined
         }
+
+        if (rawResponse) {
+          if (response.headers.get("x-jolokia-raw-response-invalid") === "1") {
+            // with this header, Jolokia actually serialized the error information in JSON format
+            const errorResponse: JolokiaErrorResponse = await response.json()
+            ;(errorCb as ErrorCallback)(errorResponse, 0)
+          } else if (response.headers.get("x-jolokia-raw-response-null") === "1") {
+            // proper raw response for byte[]/InputStream/RawData JMX attributes/operations
+            ;(successCb as ResponseCallback)({ status: 200, value: null }, 0)
+          } else {
+            const blob = await response.blob()
+            ;(successCb as ResponseCallback)({ status: 200, value: blob }, 0)
+          }
+          return undefined
+        }
+
         const ct = response.headers.get("content-type")
         if (dataType === "text" || !ct || !(ct.startsWith("application/json"))) {
           // text response - no parsing, single call
@@ -702,14 +727,24 @@ async function performRequest(args: RequestArguments):
     // return a promise to be handled by the caller - whatever the caller wants
     if (resolve === "response") {
       // low level Response handling - entirely at caller's side
+      // whether or not the response is raw
       return fetch(url, fetchOptions)
     } else {
       // Jolokia response handling at caller's side (no access to response headers, status, etc. for HTTP 200)
       const promise = fetch(url, fetchOptions)
-        .then(async (response: Response): Promise<string | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response> => {
+        .then(async (response: Response): Promise<string | null | Blob | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response> => {
           if (response.status != 200) {
             // all non-200 responses are thrown as exception to be handled in .catch()
             throw response
+          }
+          if (rawResponse) {
+            if (response.headers.get("x-jolokia-raw-response-invalid") === "1") {
+              return response.json()
+            }
+            if (response.headers.get("x-jolokia-raw-response-null") === "1") {
+              return null
+            }
+            return response.blob()
           }
           const ct = response.headers.get("content-type")
           if (dataType === "text" || !ct || !(ct.startsWith("application/json"))) {
@@ -1076,7 +1111,7 @@ function ensureTrailingSlash(url: string | URL): string {
 
 /**
  * Add processing parameters given as request options
- * to an URL as GET query parameters
+ * to an URL as query parameters
  * @param url URL for GET or POST request
  * @param opts Request configuration object
  * @returns url with query parameters applied
@@ -1084,6 +1119,24 @@ function ensureTrailingSlash(url: string | URL): string {
 function addProcessingParametersToURL(url: string, opts: RequestOptions) {
   let sep = url.indexOf("?") > 0 ? "&" : "?"
   PROCESSING_PARAMS.forEach(function (key) {
+    const v = opts[key as keyof RequestOptions]
+    if (v != null) {
+      url += sep + key + "=" + v
+      sep = "&"
+    }
+  })
+  return url
+}
+
+/**
+ * Some processing parameters can only be specified in URL (because they are needed before
+ * processing POST JSON request body). This function configures these parameters
+ * @param url
+ * @param opts
+ */
+function addURLOnlyProcessingParametersToURL(url: string, opts: RequestOptions) {
+  let sep = url.indexOf("?") > 0 ? "&" : "?"
+  URL_ONLY_PROCESSING_PARAMS.forEach(function (key) {
     const v = opts[key as keyof RequestOptions]
     if (v != null) {
       url += sep + key + "=" + v

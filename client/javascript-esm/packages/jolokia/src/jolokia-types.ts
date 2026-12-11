@@ -80,13 +80,12 @@ export type ProcessingParameters = {
    */
   canonicalNaming?: boolean
   /**
-   * The MIME type to return for the response. By default, this is `text/plain`,
-   * but it can be useful for some tools to change it to `application/json`.
+   * The MIME type to return for the response. By default, this is `application/json`,
+   * but it can be useful for some tools to change it to `text/plain`.
    * Init parameters can be used to change the default mime type. Only `text/plain`
-   * and `application/json` are allowed. For any other value Jolokia
-   * will fallback to `text/plain`.
+   * and `application/json` are allowed when not using raw responses.
    */
-  mimeType?: "text/plain" | "application/json"
+  mimeType?: "text/plain" | "application/json" | string
   /**
    * Whether to include request in its response. There's a global variant of this option
    * but it may be overridden at request time.
@@ -94,7 +93,7 @@ export type ProcessingParameters = {
   includeRequest?: boolean
   /**
    * If this parameter is given, its value is interpreted as epoch time (seconds
-   * since 1.1.1970) and if the requested value did not change since this time,
+   * since 1.1.1970). If the requested value did not change since this time,
    * an empty response (with no `value`) is returned and the response
    * status code is set to 304 ("Not modified"). This option is currently only
    * supported for `LIST` requests. The time value can be extracted
@@ -102,11 +101,33 @@ export type ProcessingParameters = {
    */
   ifModifiedSince?: number
   /**
-   * Whether to provide optimized list response, where instead of domains and mbeans, we return a cache and domains.
-   * domains' mbeans may refer to cached MBeanInfo instead of a copy (important when we have multiple
-   * mbeans with the same MBeanInfo)
+   * Whether to provide optimized list response, where instead of domains and MBeans, we return a cache and domains.
+   * domains' MBeans may refer to cached MBeanInfo instead of a copy (important when we have multiple
+   * MBeans with the same MBeanInfo)
    */
   listCache?: boolean
+  /**
+   * Whether to return a list of all the interfaces implemented by the MBean's class.
+   */
+  listInterfaces?: boolean
+  /**
+   * Whether to add information about JMX OpenTypes used by an attribute, method arguments or return value.
+   */
+  openTypes?: boolean
+  /**
+   * Whether the response should be delivered in binary form. When this parameter is `true`, `dataType` parameter
+   * is ignored. `resolve` parameter is still honored. If it's `response`, the caller is responsible
+   * to call `bytes()`, `blob() or `arrayBuffer()` on the response. For `resolve=default`, JSON
+   * is returned, but the `value` field is a result of calling `Response.bytes()` (Uint8Array).
+   *
+   * With raw responses, any valid `mimeType` may be used.
+   */
+  rawResponse?: boolean
+  /**
+   * When raw responses are requested, this parameter may specify the "filename" to be used in response's
+   * `Content-Disposition: attachment; filename` parameter.
+   */
+  fileName?: boolean
 }
 
 /**
@@ -133,7 +154,10 @@ export type BaseRequestOptions = ProcessingParameters & UsedFetchOptions & {
    * the response is returned as plain text without parsing (and without splitting to individual responses).
    * The client is then responsible for parsing the response. This can be useful when a custom JSON
    * parsing is necessary.
+   *
    * Jolokia Simple API (jolokia-simple.js) doesn't support `text` as dataType.
+   *
+   * When `rawResponse` is used, this parameter is ignored
    * @since 2.0.2
    */
   dataType?: "json" | "text"
@@ -419,7 +443,7 @@ export type JolokiaSuccessResponse = JolokiaResponse & {
   /** Original request for this response. May be missing if `includeRequest` is `false`. */
   request?: JolokiaRequest
   /** Value returned for the request. Can be null for WriteRequest, but still the value should be available */
-  value: string | number | boolean | JolokiaResponseValue | null
+  value: string | number | boolean | JolokiaResponseValue | null | Blob
   /** History of previous responses for a given request (if History interceptor is available) */
   history?: JolokiaResponse
 }
@@ -592,7 +616,7 @@ export type OptimizedJmxDomains = {
 }
 
 /**
- * Full JMX tree of domains, mbeans, attributes/operations/notifications with details. The key is domain name.
+ * Full JMX tree of domains, MBeans, attributes/operations/notifications with details. The key is domain name.
  */
 export type JmxDomains = Record<string, JmxDomain>
 
@@ -734,7 +758,7 @@ export type BasicOpenType = {
   class: string
   /**
    * Actual type name - possibly with type information, like `java.util.Map<java.lang.String, java.lang.Integer>`
-   * This is generated using `com.sun.jmx.mbeanserver.MXBeanIntrospector.typeName()`
+   * This is generated using `com.sun.jmx.MBeanserver.MXBeanIntrospector.typeName()`
    */
   type?: string
   /** Optional `javax.management.openmbean.OpenType.description` */
@@ -1090,7 +1114,7 @@ interface IJolokia {
    *          delivered via the callbacks</li></ul>
    */
   request(request: JolokiaRequest | JolokiaRequest[], params?: RequestOptions):
-    Promise<string | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response | undefined>
+    Promise<string | null | Blob | JolokiaSuccessResponse | JolokiaErrorResponse | (JolokiaSuccessResponse | JolokiaErrorResponse)[] | Response | undefined>
 
   /**
    * Register one or more requests for periodically polling the agent along with a callback to call on receipt

@@ -16,8 +16,8 @@
 package org.jolokia.support.spring.boot.sample;
 
 import java.io.File;
+import java.lang.management.ManagementFactory;
 import java.net.URL;
-import java.util.Map;
 
 import javax.management.ObjectName;
 
@@ -73,7 +73,7 @@ public class AppConfig implements WebMvcConfigurer, WebServerFactoryCustomizer<T
                 if (event instanceof ContextRefreshedEvent contextRefreshedEvent) {
                     LOG.info("Context refreshed: {}", event.getSource().getDisplayName());
                     try {
-                        JolokiaMBeanServerUtil.registerMBean(new Example(), new ObjectName("jolokia.example:type=Standard"));
+                        ManagementFactory.getPlatformMBeanServer().registerMBean(new Example(), new ObjectName("jolokia.example:type=Standard"));
                         JolokiaMBeanServerUtil.registerMBean(new Jolokia(), new ObjectName("jolokia.example:type=JsonMBean"));
                     } catch (Exception e) {
                         LOG.error(e.getMessage(), e);

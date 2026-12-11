@@ -1055,7 +1055,7 @@ __metadata:
     d3: "npm:^7.9.2"
     d3-selection: "npm:3.0.1"
     jest: "npm:^30.5.2"
-    jolokia.js: "npm:2.6.1"
+    jolokia.js: "npm:2.7.0"
     rollup: "npm:^4.68.9"
   languageName: unknown
   linkType: soft
@@ -1068,7 +1068,7 @@ __metadata:
     "@rollup/plugin-node-resolve": "npm:^16.0.3"
     "@rollup/plugin-terser": "npm:^1.0.2"
     jest: "npm:^30.5.2"
-    jolokia.js: "npm:2.6.1"
+    jolokia.js: "npm:2.7.0"
     rollup: "npm:^4.68.9"
   languageName: unknown
   linkType: soft
@@ -5412,7 +5412,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jolokia.js@npm:2.6.1, jolokia.js@workspace:packages/jolokia":
+"jolokia.js@npm:2.7.0, jolokia.js@workspace:packages/jolokia":
   version: 0.0.0-use.local
   resolution: "jolokia.js@workspace:packages/jolokia"
   dependencies:

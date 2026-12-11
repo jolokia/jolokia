@@ -132,7 +132,7 @@ public enum JolokiaQueryParameter {
 
     /**
      * A request parameter for {@code list} operation, which tells Jolokia to add information about
-     * {@link javax.management.openmbean.OpenType} used by an attribute, method argument or return value.
+     * {@link javax.management.openmbean.OpenType} used by an attribute, method arguments or return value.
      */
     OPEN_TYPES("openTypes"),
 

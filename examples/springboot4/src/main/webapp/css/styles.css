@@ -38,3 +38,14 @@ hr {
     color: gray;
     font-size: 0.8rem;
 }
+
+#for-dynamic-button {
+    display: none;
+}
+
+#for-dynamic-button.active {
+    display: block;
+    border: 1px solid gray;
+    padding: 0.25rem;
+    margin-top: 0.25rem;
+}

@@ -15,9 +15,16 @@
  */
 package org.jolokia.support.spring.boot.sample.mbeans;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import org.jolokia.asn1.DERInteger;
+import org.jolokia.asn1.DERObject;
+import org.jolokia.asn1.DEROctetString;
+import org.jolokia.asn1.DERSequence;
 import org.jolokia.support.jmx.JsonMBean;
 
 @JsonMBean
@@ -36,6 +43,20 @@ public class Jolokia implements JolokiaMBean {
     @Override
     public void setStatistics(Map<String, Object> statistics) {
         this.statistics = statistics;
+    }
+
+    @Override
+    public byte[] getRawData() {
+        return "I'm raw, but readable data".getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    @Override
+    public InputStream getReallyRawData() {
+        DERSequence seq = new DERSequence(new DERObject[] {
+                new DERInteger(42),
+                new DEROctetString(DEROctetString.DER_UTF8STRING_TAG, "I'm an UTF8STRING inside DER sequence together with an INTEGER")
+        });
+        return new ByteArrayInputStream(seq.getEncoded());
     }
 
 }

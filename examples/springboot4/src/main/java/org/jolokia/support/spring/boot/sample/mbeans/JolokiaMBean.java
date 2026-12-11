@@ -15,6 +15,7 @@
  */
 package org.jolokia.support.spring.boot.sample.mbeans;
 
+import java.io.InputStream;
 import java.util.Map;
 
 public interface JolokiaMBean {
@@ -22,5 +23,9 @@ public interface JolokiaMBean {
     Map<String, Object> getStatistics();
 
     void setStatistics(Map<String, Object> statistics);
+
+    byte[] getRawData();
+
+    InputStream getReallyRawData();
 
 }
