@@ -650,6 +650,166 @@ occurred on the server side (if any stacktrace is available and <code>includeSta
 </div>
 </div>
 <div class="sect2">
+<h3 id="raw-responses"><a class="anchor" href="#raw-responses"></a>Raw Responses</h3>
+<div class="paragraph">
+<p>Jolokia is first and foremost a JSON/HTTP bridge into the JMX MBeanServer, so every successful response is always delivered in JSON format.</p>
+</div>
+<div class="paragraph">
+<p>There are however some corner cases, where MBean attributes or operations may be of one of these <em>raw</em> types:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>byte[]</code> - byte array of determined length</p>
+</li>
+<li>
+<p><code>java.io.InputStream</code> - byte stream of undetermined length</p>
+</li>
+<li>
+<p><code>org.jolokia.converter.types.RawData</code> (new in Jolokia 2.7.0) - dedicated type which can write its content to <code>java.io.OutputStream</code></p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><code>byte[]</code> array is a proper JMX OpenType, but it&#8217;s serialized to JSON as an array of numbers. <code>java.io.InputStream</code> is rather uncommon type for MBeans, but it&#8217;s not forbidden (at least in local MBean access).</p>
+</div>
+<div class="paragraph">
+<p>Since Jolokia 2.7.0 we now support <code>rawResponse</code> input processing parameter. When an MBean returns one of the above <em>raw</em> values, normal Jolokia response may look like this:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
+  "request": {
+    "mbean": "jolokia.it:type=service",
+    "attribute": "RawData",
+    "type": "read"
+  },
+  "value": [ 71, 114, 122, 101, 103, 111, 114, 122 ],
+  "status": 200,
+  "timestamp": 1796739136
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Such response is delivered by Jolokia with <code>Content-type: application/json; charset=utf-8</code>.</p>
+</div>
+<div class="paragraph">
+<p>When <code>rawResponse=true</code> is sent in processing parameters, we may get the actual raw data:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>$ curl -i -H'Origin: http://localhost:8080' -H'Content-Type: application/json' \
+    -d '{"type":"read","mbean":"jolokia.it:type=service","attribute":"RawData"}' \
+    http://localhost:8080/jolokia?rawResponse=true
+HTTP/1.1 200 OK
+Connection: close
+Date: Tue, 08 Dec 2026 14:14:50 GMT
+Content-type: application/octet-stream
+Access-control-allow-origin: http://localhost:8080
+Vary: Origin
+Expires: Tue, 08 Dec 2026 13:14:50 GMT
+Content-length: 6
+Cache-control: no-cache
+
+Hello!</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>By default, such raw responses are delivered with <code>Content-type: application/octet-stream</code>. <code>mimeType</code> processing parameter may be used to override this value. And only when <code>rawResponse=true</code>, <code>mimeType</code> may specify other content types than one of <code>application/json</code> and <code>text/plain</code>.</p>
+</div>
+<div class="paragraph">
+<p>Finally, a new <code>fileName</code> parameter may be used. It accepts a suggestion for the file name to use with this response header:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>Content-Disposition: attachment; filename="&lt;suggested-filename&gt;"</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Only ASCII characters may be used and just few selected punctuation characters. No <em>tricks</em> like <code>..</code> or <code>%252F</code> may be used.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<code>rawResponse</code> and <code>fileName</code> can only be specified as request query parameters and are not read from <code>"config"</code> field of the POST request.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+With raw responses and MBean attributes of <code>java.io.InputStream</code> (not very common and not recommended), Jolokia tries hard to close these streams in case of errors. But expect leaks if your MBean returns for example a map of <code>InputStream</code>s - whether or not <a href="#paths">Paths</a> are used.
+</td>
+</tr>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_null_empty_and_invalid_raw_responses"><a class="anchor" href="#_null_empty_and_invalid_raw_responses"></a>Null, empty and invalid raw responses</h4>
+<div class="paragraph">
+<p>Because MBeans that return <code>byte[]</code> may return either empty array or just <code>null</code>, there must be a way to distinguish these two different raw responses.</p>
+</div>
+<div class="paragraph">
+<p>When an empty array is returned, Jolokia returns just:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>Content-length: 0</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>When null array is returned, we have one special HTTP response header:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>X-jolokia-raw-response-null: 1
+Content-length: 0</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>This header is correctly recognized by Jolokia Java Client.</p>
+</div>
+<div class="paragraph">
+<p>When sending <code>rawResponse=true</code> with read/exec operation that returns non-raw type (like complex object or plain String value), Jolokia returns JSON Error with HTTP 200 code, but with Jolokia response status 400 (according to rules presented in <a href="#responses">Responses</a> section).</p>
+</div>
+<div class="paragraph">
+<p>Here&#8217;s an example of such response:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">HTTP/1.1 200 OK
+Connection: close
+X-jolokia-raw-response-invalid: 1
+Date: Wed, 09 Dec 2026 12:42:00 GMT
+Transfer-encoding: chunked
+Content-type: application/json; charset=utf-8
+Access-control-allow-origin: http://localhost:7778
+Vary: Origin
+Expires: Wed, 09 Dec 2026 11:42:00 GMT
+Cache-control: no-cache
+
+{
+  "error_type":"org.jolokia.server.core.request.BadRequestException",
+  ".error":true,
+  "error":"Can't stream the response as raw data",
+  "status":400
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>X-jolokia-raw-response-invalid</code> response header should be checked (Jolokia Java Client uses it) before attempting to read the expected binary data.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
 <h3 id="paths"><a class="anchor" href="#paths"></a>Paths</h3>
 <div class="paragraph">
 <p>An <em>inner path</em> points to a certain
@@ -3683,7 +3843,7 @@ the following format</p>
 <div class="listingblock">
 <div class="content">
 <pre>$ echo '{"type":"query"}' | socat STDIO UDP4-DATAGRAM:239.192.48.84:24884
-{"agent_version":"2.6.5","agent_id":"jolokia-7778","type":"response","secured":false,"url":"http://192.168.0.165:7778/jolokia/"}{"agent_version":"2.6.5","agent_id":"jolokia-7779","type":"response","secured":false,"url":"http://192.168.0.165:7778/jolokia/"}</pre>
+{"agent_version":"2.7.0","agent_id":"jolokia-7778","type":"response","secured":false,"url":"http://192.168.0.165:7778/jolokia/"}{"agent_version":"2.7.0","agent_id":"jolokia-7779","type":"response","secured":false,"url":"http://192.168.0.165:7778/jolokia/"}</pre>
 </div>
 </div>
 <div class="paragraph">
@@ -3692,7 +3852,7 @@ the following format</p>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
-  "agent_version": "2.6.5",
+  "agent_version": "2.7.0",
   "agent_id": "192.168.0.221-67980-7e985ce9-servlet",
   "server_product": "tomcat",
   "type": "response",
@@ -3797,10 +3957,14 @@ and minor version. Changes in the minor version are backward
 compatible to other protocol with the same major
 version. Major version changes incorporate possibly backwards
 incompatible changes. This document describes the Jolokia
-protocol version <strong><code>8.0</code></strong>.</p>
+protocol version <strong><code>8.3</code></strong>.</p>
 </div>
 <div class="dlist">
 <dl>
+<dt class="hdlist1"><strong>8.3 (since 2.7.0)</strong></dt>
+<dd>
+<p>New <code>rawResponse</code> processing parameter which allows Jolokia to skip serialization of <code>byte[]</code> and <code>InputStream</code> attributes/results and send them directly as binary data.</p>
+</dd>
 <dt class="hdlist1"><strong>8.2 (since 2.5.0)</strong></dt>
 <dd>
 <p>New <code>openTypes</code> processing parameter for <code>list</code> operations to return information about OpenTypes used for MBean attributes and operations. Also error values are unified and contain additional <code>.error</code> and <code>error_type_jmx</code> fields.</p>

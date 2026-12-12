@@ -194,7 +194,7 @@ Before Jolokia 2.5.0 there was only one module for Spring Boot 3 and (for legacy
     &lt;dependency&gt;
       &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
       &lt;artifactId&gt;jolokia-bom&lt;/artifactId&gt;
-      &lt;version&gt;2.6.5&lt;/version&gt;
+      &lt;version&gt;2.7.0&lt;/version&gt;
       &lt;type&gt;pom&lt;/type&gt;
       &lt;scope&gt;import&lt;/scope&gt;
     &lt;/dependency&gt;
@@ -237,7 +237,7 @@ Before Jolokia 2.5.0 there was only one module for Spring Boot 3 and (for legacy
     &lt;dependency&gt;
       &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
       &lt;artifactId&gt;jolokia-bom&lt;/artifactId&gt;
-      &lt;version&gt;2.6.5&lt;/version&gt;
+      &lt;version&gt;2.7.0&lt;/version&gt;
       &lt;type&gt;pom&lt;/type&gt;
       &lt;scope&gt;import&lt;/scope&gt;
     &lt;/dependency&gt;
@@ -413,6 +413,40 @@ public Restrictor customRestrictor() {
 <div class="paragraph">
 <p>We can also still use the default location from which the restrictor XML config is loaded, which is <code>classpath:/jolokia-access.xml</code>. Please refer to <a href="security.html" class="xref page">Security</a> for more information about the Jolokia restrictor.</p>
 </div>
+<div class="sect4">
+<h5 id="_configuring_cors_policy_with_spring_boot_properties"><a class="anchor" href="#_configuring_cors_policy_with_spring_boot_properties"></a>Configuring CORS policy with Spring Boot properties</h5>
+<div class="paragraph">
+<p>For the actuator endpoint, both Spring Boot 3 and Spring Boot 4 integrations support
+CORS settings through the type-safe <code>management.endpoint.jolokia.cors</code> properties:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">management:
+  endpoint:
+    jolokia:
+      cors:
+        allow-origin:
+          - "https://console.example.com"
+          - "https://*.example.org"
+        strict-checking: true
+        ignore-scheme: false</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>allow-origin</code> accepts a YAML list, indexed properties (<code>allow-origin[0]</code>), or a
+comma-separated string. Empty entries are rejected; an empty or omitted list imposes
+no origin restriction. <code>strict-checking</code> and <code>ignore-scheme</code> default to <code>false</code> and
+behave as described for XML CORS policies in <a href="security.html" class="xref page">Security</a>.</p>
+</div>
+<div class="paragraph">
+<p>These properties follow Spring Boot&#8217;s external configuration precedence and override
+only the CORS settings of the selected restrictor. Other restrictions remain in effect.
+Omitted CORS fields use the defaults above, not values from the existing policy.
+Without CORS properties, the existing restrictor is used unchanged.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_accessing_the_actuator_endpoint"><a class="anchor" href="#_accessing_the_actuator_endpoint"></a>Accessing the actuator endpoint</h5>
 <div class="paragraph">
 <p>We may now access Jolokia Agent using <code>http://localhost:8181/actuator/jolokia</code> URL:</p>
 </div>
@@ -424,11 +458,11 @@ public Restrictor customRestrictor() {
     "type": "version"
   },
   "value": {
-    "agent": "2.6.5",
+    "agent": "2.7.0",
     "protocol": "8.1",
     "decorators": {},
     "details": {
-      "agent_version": "2.6.5",
+      "agent_version": "2.7.0",
       "agent_id": "192.168.0.166-213501-93e80ea-servlet",
       "agent_description": "Jolokia Spring Boot Actuator agent",
       "secured": false,
@@ -465,6 +499,7 @@ public Restrictor customRestrictor() {
 <div class="imageblock">
 <div class="content">
 <img src="_images/jolokia-actuator-endpoint.png" alt="jolokia actuator endpoint">
+</div>
 </div>
 </div>
 </div>

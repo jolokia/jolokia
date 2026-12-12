@@ -548,9 +548,36 @@ is assumed to be set by a trusted reverse proxy. This means that all the followi
 addresses of downstream reverse proxies which are trusted.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>useFetchMetadata</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.useFetchMetadata</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">This option (enabled by default) tells Jolokia to process <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Fetch_metadata">Fetch Metadata</a> headers. These headers are sent by modern browsers in <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts">secure contexts</a> (i.e., over https or for local addresses, which means these are _not_sent for addresses like <code><a href="http://192.168.0.1" class="bare">http://192.168.0.1</a></code> or <code><a href="http://example.com" class="bare">http://example.com</a></code>). These headers are browser hints for the type of navigation (top-level? <code>&lt;img&gt;</code>? <code>fetch()</code>/<code>xhr</code>?) and can be used to detect unwanted cross-site requests.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.jaasInternalUserPrincipalClass</code></p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name for a class that implements <code>java.security.Principal</code> interface to be used by Jolokia as single, unique <em>user principal</em> when accessing JMX server on its own behalf.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.jaasInternalUserName</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>jolokia</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name of the <em>user principal</em> to be used with <code>java.security.Principal</code> representing Jolokia&#8217;s <em>identity</em>.
+It is used only if <code>jaasInternalUserPrincipalClass</code> is specified.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.jaasInternalRolePrincipalClass</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.server.core.auth.JolokiaAgentPrincipal</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Name for a class that implements <code>java.security.Principal</code> interface to be used by Jolokia for all the <em>role principals</em> assigned to Jolokia itself</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.jaasInternalRoleNames</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>jolokia</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A comma-separated list of names to be used as <em>role names</em> for Jolokia when accessing JMX server on its own behalf.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>org.jolokia.acceptLegacyPostUrls</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">By default, POST requests should be sent to <em>root URL</em> of Jolokia (without path info). For compatibility
+with older clients, this option may be set to <code>true</code>. Path info will be ignored anyway for POST requests, but the request will be processed normally. By default, the new behavior is to reject the request with HTTP 400 code.</p></td>
 </tr>
 </tbody>
 </table>
@@ -627,7 +654,7 @@ maven project can be found in the Jolokia source at
 </div>
 <div class="listingblock">
 <div class="content">
-<pre>karaf@root()&gt; install -s mvn:org.jolokia/jolokia-example-osgi-restrictor/2.6.5
+<pre>karaf@root()&gt; install -s mvn:org.jolokia/jolokia-example-osgi-restrictor/2.7.0
 Register sample restrictor service
 Bundle ID: 68
 

@@ -291,7 +291,7 @@ public class MemoryDemo {
 </table>
 </div>
 <div class="paragraph">
-<p>In order to compile and run this example, we need only one library: <code>jolokia-client-java-2.6.5.jar</code>. See <a href="/download.html">Download</a>.</p>
+<p>In order to compile and run this example, we need only one library: <code>jolokia-client-java-2.7.0.jar</code>. See <a href="/download.html">Download</a>.</p>
 </div>
 <div class="paragraph">
 <p>For Maven users, the following dependency is sufficient. It will use two transitive Jolokia dependencies:</p>
@@ -299,10 +299,10 @@ public class MemoryDemo {
 <div class="ulist">
 <ul>
 <li>
-<p><code>jolokia-json-2.6.5.jar</code> - for JSON serialization</p>
+<p><code>jolokia-json-2.7.0.jar</code> - for JSON serialization</p>
 </li>
 <li>
-<p><code>jolokia-core-2.6.5.jar</code> - for data conversion</p>
+<p><code>jolokia-core-2.7.0.jar</code> - for data conversion</p>
 </li>
 </ul>
 </div>
@@ -311,7 +311,7 @@ public class MemoryDemo {
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
     &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
     &lt;artifactId&gt;jolokia-client-java&lt;/artifactId&gt;
-    &lt;version&gt;2.6.5&lt;/version&gt;
+    &lt;version&gt;2.7.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
 </div>
 </div>
@@ -328,7 +328,7 @@ these dependencies to the <code>CLASSPATH</code>:</p>
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
     &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
     &lt;artifactId&gt;jolokia-client-java-httpclient4&lt;/artifactId&gt;
-    &lt;version&gt;2.6.5&lt;/version&gt;
+    &lt;version&gt;2.7.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
 </div>
 </div>
@@ -338,7 +338,7 @@ these dependencies to the <code>CLASSPATH</code>:</p>
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
     &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
     &lt;artifactId&gt;jolokia-client-java-httpclient5&lt;/artifactId&gt;
-    &lt;version&gt;2.6.5&lt;/version&gt;
+    &lt;version&gt;2.7.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
 </div>
 </div>
@@ -682,7 +682,7 @@ registered. Default is <code>true</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>MIME_TYPE</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Which MIME type to use with the response. only <code>text/plain</code> and <code>application/json</code> are supported.
+<td class="tableblock halign-left valign-top"><p class="tableblock">Which MIME type to use with the response. When not using <code>RAW_DATA</code> parameter, only <code>text/plain</code> and <code>application/json</code> are supported. For raw responses, any valid MIME type may be used.<br>
 This is not very important for the Java Client.</p></td>
 </tr>
 <tr>
@@ -720,6 +720,18 @@ Jolokia Agent has access to a lot of different MBeans of the same MBean interfac
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether the <code>list</code> response should return information about <code>javax.management.openmbean.OpenType</code>s used by
 the MBeans. This allows much better insight into the complex data structures used by the MBeans.<br>
 <strong>Available since Jolokia 2.5.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RAW_DATA</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the <em>raw</em> MBean attributes and operation return values (<code>byte[]</code> or <code>InputStream</code>) should be streamed directly to HTTP response instead of being serialized to JSON (as arrays of numbers).<br>
+This parameter is read only from request query string and ignored in <code>"config"</code> field of POST requests.<br>
+<strong>Available since Jolokia 2.5.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RAW_DATA_FILENAME</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">When <code>RAW_DATA</code> parameter is set to <code>true</code>, this parameter may be used to tell Jolokia to return <code>Content-Disposition: attachment; filename="&lt;filename&gt;"</code> HTTP response header.<br>
+This parameter is read only from request query string and ignored in <code>"config"</code> field of POST requests.<br>
+<strong>Available since Jolokia 2.7.0</strong></p></td>
 </tr>
 </tbody>
 </table>

@@ -163,7 +163,7 @@ Documentation for the previous version (pre-NPM, not based on TypeScript) of Jav
 <p>There was an <code>ajaxError</code> option to handle HTTP/connection errors, but it was used to configure jQuery&#8217;s <code>$.ajax</code> call. Now <code>Jolokia.request</code> in Promise mode returns a <code>Promise</code> object and we can handle <em>global errors</em> using <code>Promise.catch()</code> handler where the passed object is a <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a> object.</p>
 </li>
 <li>
-<p>In callback mode we can still pass <code>success</code> and <code>error</code> callbacks (to handle successfull and failed Jolokia responses - all delivered with HTTP 200 status code) and additionally we can pass <code>fetchError</code> (name was changed from <code>ajaxError</code>, because signature has changed as well) configuration option when creating new <code>Jolokia</code> object - this callback will be called with <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a> object to check for HTTP errors, etc. (when HTTP status is not <code>200</code>) and/or with an error thrown by <code>fetch()</code> API call.</p>
+<p>In callback mode we can still pass <code>success</code> and <code>error</code> callbacks (to handle successful and failed Jolokia responses - all delivered with HTTP 200 status code) and additionally we can pass <code>fetchError</code> (name was changed from <code>ajaxError</code>, because signature has changed as well) configuration option when creating new <code>Jolokia</code> object - this callback will be called with <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a> object to check for HTTP errors, etc. (when HTTP status is not <code>200</code>) and/or with an error thrown by <code>fetch()</code> API call.</p>
 </li>
 <li>
 <p><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions"><code>fetch()</code> call</a> may throw an exception (<code>DOMException</code> or <code>TypeError</code>) when networking error occurs or <code>fetch()</code> is configured in wrong way (for example with bad headers). Mind that it was a bit different with jQuery Ajax, where both HTTP error responses (like <code>404</code>) and networking errors where handled with single callback being called with <code>xhr</code> instance. After switching to <code>fetch()</code> API, these errors in promise mode have to be handled in different way:</p>
@@ -173,7 +173,7 @@ Documentation for the previous version (pre-NPM, not based on TypeScript) of Jav
 <p>networking and configuration errors can be handled by attaching a <code>.catch()</code> handler to <code>Jololokia.request()</code> returned promise. The error will be a <code>DOMException</code> or <code>TypeError</code></p>
 </li>
 <li>
-<p>HTTP error responses (where status is different than <code>200</code>) can be handled by attaching a <code>.catch()</code> handler, where the passed object will be a <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a>.</p>
+<p>HTTP error responses (where status is different from <code>200</code>) can be handled by attaching a <code>.catch()</code> handler, where the passed object will be a <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a>.</p>
 </li>
 <li>
 <p>In callback mode, both the exception and failed <code>Response</code> objects can be passed to a callback configured with <code>fetchError</code> option.</p>
@@ -240,8 +240,8 @@ Then we can refer to the scripts from HTML page:</p>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-html hljs" data-lang="html">&lt;head&gt;
-  &lt;script src="jolokia-2.6.5.min.js"&gt;&lt;/script&gt;
-  &lt;script src="jolokia-simple-2.6.5.min.js"&gt;&lt;/script&gt;
+  &lt;script src="jolokia-2.7.0.min.js"&gt;&lt;/script&gt;
+  &lt;script src="jolokia-simple-2.7.0.min.js"&gt;&lt;/script&gt;
 &lt;/head&gt;</code></pre>
 </div>
 </div>
@@ -329,7 +329,7 @@ called for each response separately. See
 <div class="ulist">
 <ul>
 <li>
-<p>for HTTP status 200, it is resolved with the response value, which may be successfull or error Jolokia responses containing JSON data with response or error details obtained from <code>Response.json()</code></p>
+<p>for HTTP status 200, it is resolved with the response value, which may be successful or error Jolokia responses containing JSON data with response or error details obtained from <code>Response.json()</code></p>
 </li>
 <li>
 <p>for HTTP status != 200, it throws an exception which is a Fetch <code>Response</code> object - user can attach <code>.catch()</code> to the promise and analyze the <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a> object for headers, status code, etc.</p>
@@ -356,6 +356,16 @@ called for each response separately. See
 <ul>
 <li>
 <p>for any HTTP status code, the returned promise is resolved with entire <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a> object and user is free to call <code>Response.json()</code>, <code>Response.text()</code>, <code>Response.blob()</code> or any method from <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response API</a>.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p>Starting from version 2.7.0, there&#8217;s a new <em>raw response mode</em>. When <code>resolve: "response"</code>, user may call <code>response.blob()</code>, <code>response.bytes()</code>, <code>response.arrayBuffer()</code>. When <code>resolve: "default"</code>, the promise is resolved with the <a href="https://developer.mozilla.org/en-US/docs/Web/API/Blob">Blob object</a>.</p>
+<div class="ulist">
+<ul>
+<li>
+<p>in callback mode, the successful response is still a JSON Object, but the <code>"value"</code> field is a Blob instance</p>
 </li>
 </ul>
 </div>
@@ -497,7 +507,7 @@ console by default.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>fetchError</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">A callback invoked when <code>fetch()</code> returns a <code>Response</code> object with HTTP status different than 200 or simply <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions">throws an exception</a>.</p>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A callback invoked when <code>fetch()</code> returns a <code>Response</code> object with HTTP status different from 200 or simply <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch#exceptions">throws an exception</a>.</p>
 <p class="tableblock">This callback can be specified both in <em>callback</em> and <em>promise</em> mode - both at <code>request()</code> time and <code>Jolokia</code> instantiation time.</p></td>
 </tr>
 <tr>
@@ -519,6 +529,15 @@ console by default.</p></td>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>headers</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">This option is passed directly to <code>fetch()</code> call.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>processingParametersInBody</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">If set to <code>true</code>, processing parameters (like <code>maxDepth</code>) of "post" requests are sent in the <code>config</code>
+of each request in the POST body instead of being added to the URL as query parameters. Values already present
+in the <code>config</code> of a request (or of a job registered with the request scheduler) take precedence.<br>
+<code>mimeType</code>, <code>rawResponse</code> and <code>fileName</code> parameters are always sent as a query parameters, because the agent reads them only from the URL.
+<code>GET</code> requests have no body, so their processing parameters are always sent as query parameters.<br>
+<strong>Added in jolokia.js 2.6.6</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>maxDepth</code></p></td>
@@ -553,7 +572,16 @@ reads.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>canonicalNaming</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Defaults to false for initiali property lists on object names; if set to "true" then canonical (sorted) order of properties will be used.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Defaults to false for initial property lists on object names; if set to "true" then canonical (sorted) order of properties will be used.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>mimeType</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Defaults to <code>application/json</code> and indicates a desired response type. For non-raw responses this can only be changed to <code>text/plain</code>, but with raw responses it may be any valid MIME type.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>resolve</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Defaults to <code>default</code>, but can be switched to <code>response</code>, so the promise returns entire <a href="https://developer.mozilla.org/en-US/docs/Web/API/Response">Response</a> object to be processed by the caller.<br>
+<strong>Added in Jolokia 2.1.0</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>includeRequest</code></p></td>
@@ -575,6 +603,16 @@ This may save you time parsing the name yourself.<br>
 <td class="tableblock halign-left valign-top"><p class="tableblock">A flag (defaults to <code>false</code>) to enable <em>optimized list response</em>.<br>
 With this flag enabled, <code>list()</code> operation returns a bit different structure (that&#8217;s why we&#8217;ve upgraded protocol version to <code>8.0</code>) where some MBeans may <em>point to</em> cached, shared MBeanInfo JSON fragment. This heavily decreases the size of <code>list()</code> response.<br>
 <strong>Added in Jolokia 2.1.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">listInterfaces</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether to return a list of all interfaces implemented by MBean classes for list operations.<br>
+<strong>Added in Jolokia 2.5.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">openTypes</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether to include JMX OpenTypes metadata in list responses.<br>
+<strong>Added in Jolokia 2.5.0</strong></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>serializeException</code></p></td>
@@ -601,6 +639,17 @@ scheduler (<a href="#js-request-options-table">Table 1, &#8220;Request options&#
 then this feature can be used to get the callbacks called
 only if a value is returned. For the normal request, the
 error callback is called which must check the status itself.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>rawResponse</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">If set to <code>true</code>, Jolokia will return binary data to be processed by the caller. The response is not a JSON response and may use any specified valid MIME type (which defaults to <code>application/octet-stream</code>). In Promise mode, a raw response resolves to a <a href="https://developer.mozilla.org/en-US/docs/Web/API/Blob">Blob</a> (or null) object. In Callback mode, <code>null</code> or <code>Blob</code> is passed as <code>"value"</code> in the JSON response.<br>
+`data`Type is ignored when this option is used.<br>
+<strong>Added in Jolokia 2.7.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>fileName</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Specifies a suggested filename for the response&#8217;s <code>Content-Disposition: attachment; filename="&#8230;&#8203;"</code> header when <code>rawResponse=true</code>.<br>
+<strong>Added in Jolokia 2.7.0</strong></p></td>
 </tr>
 </tbody>
 </table>
@@ -927,7 +976,7 @@ method.</p>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{
-  "agent": "2.6.5",
+  "agent": "2.7.0",
   "protocol": "8.0",
   "details": {
     "agent_version": "2.1.0-SNAPSHOT",
@@ -1117,7 +1166,7 @@ the handle list.</p>
 </dd>
 <dt class="hdlist1"><code>jolokia.start(period)</code></dt>
 <dd>
-<p>Startup the scheduler for requeting the agent every
+<p>Startup the scheduler for requesting the agent every
 <code>period</code> milliseconds. If the scheduler is
 already running, it adapts its scheduling period according
 to the given argument. If no <code>period</code> is given,
@@ -1327,7 +1376,7 @@ public class MemoryDemo {
 </table>
 </div>
 <div class="paragraph">
-<p>In order to compile and run this example, we need only one library: <code>jolokia-client-java-2.6.5.jar</code>. See <a href="/download.html">Download</a>.</p>
+<p>In order to compile and run this example, we need only one library: <code>jolokia-client-java-2.7.0.jar</code>. See <a href="/download.html">Download</a>.</p>
 </div>
 <div class="paragraph">
 <p>For Maven users, the following dependency is sufficient. It will use two transitive Jolokia dependencies:</p>
@@ -1335,10 +1384,10 @@ public class MemoryDemo {
 <div class="ulist">
 <ul>
 <li>
-<p><code>jolokia-json-2.6.5.jar</code> - for JSON serialization</p>
+<p><code>jolokia-json-2.7.0.jar</code> - for JSON serialization</p>
 </li>
 <li>
-<p><code>jolokia-core-2.6.5.jar</code> - for data conversion</p>
+<p><code>jolokia-core-2.7.0.jar</code> - for data conversion</p>
 </li>
 </ul>
 </div>
@@ -1347,7 +1396,7 @@ public class MemoryDemo {
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
     &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
     &lt;artifactId&gt;jolokia-client-java&lt;/artifactId&gt;
-    &lt;version&gt;2.6.5&lt;/version&gt;
+    &lt;version&gt;2.7.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
 </div>
 </div>
@@ -1364,7 +1413,7 @@ these dependencies to the <code>CLASSPATH</code>:</p>
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
     &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
     &lt;artifactId&gt;jolokia-client-java-httpclient4&lt;/artifactId&gt;
-    &lt;version&gt;2.6.5&lt;/version&gt;
+    &lt;version&gt;2.7.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
 </div>
 </div>
@@ -1374,7 +1423,7 @@ these dependencies to the <code>CLASSPATH</code>:</p>
 <pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
     &lt;groupId&gt;org.jolokia&lt;/groupId&gt;
     &lt;artifactId&gt;jolokia-client-java-httpclient5&lt;/artifactId&gt;
-    &lt;version&gt;2.6.5&lt;/version&gt;
+    &lt;version&gt;2.7.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
 </div>
 </div>
@@ -1718,7 +1767,7 @@ registered. Default is <code>true</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>MIME_TYPE</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Which MIME type to use with the response. only <code>text/plain</code> and <code>application/json</code> are supported.
+<td class="tableblock halign-left valign-top"><p class="tableblock">Which MIME type to use with the response. When not using <code>RAW_DATA</code> parameter, only <code>text/plain</code> and <code>application/json</code> are supported. For raw responses, any valid MIME type may be used.<br>
 This is not very important for the Java Client.</p></td>
 </tr>
 <tr>
@@ -1756,6 +1805,18 @@ Jolokia Agent has access to a lot of different MBeans of the same MBean interfac
 <td class="tableblock halign-left valign-top"><p class="tableblock">Whether the <code>list</code> response should return information about <code>javax.management.openmbean.OpenType</code>s used by
 the MBeans. This allows much better insight into the complex data structures used by the MBeans.<br>
 <strong>Available since Jolokia 2.5.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RAW_DATA</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the <em>raw</em> MBean attributes and operation return values (<code>byte[]</code> or <code>InputStream</code>) should be streamed directly to HTTP response instead of being serialized to JSON (as arrays of numbers).<br>
+This parameter is read only from request query string and ignored in <code>"config"</code> field of POST requests.<br>
+<strong>Available since Jolokia 2.5.0</strong></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RAW_DATA_FILENAME</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">When <code>RAW_DATA</code> parameter is set to <code>true</code>, this parameter may be used to tell Jolokia to return <code>Content-Disposition: attachment; filename="&lt;filename&gt;"</code> HTTP response header.<br>
+This parameter is read only from request query string and ignored in <code>"config"</code> field of POST requests.<br>
+<strong>Available since Jolokia 2.7.0</strong></p></td>
 </tr>
 </tbody>
 </table>
@@ -2027,7 +2088,7 @@ part of <code>JMXServiceURL</code> to locate a <code>javax.management.remote.JMX
 <div class="ulist">
 <ul>
 <li>
-<p>Jolokia&#8217;s <code>jolokia-client-jmx-adapter-2.6.5-standalone.jar</code>
+<p>Jolokia&#8217;s <code>jolokia-client-jmx-adapter-2.7.0-standalone.jar</code>
 must be on the classpath. See the <a href="/download.html">Download page</a> for the latest versions of this adapter jar.</p>
 </li>
 <li>
@@ -2304,12 +2365,12 @@ However Jolokia (see <a href="https://github.com/jolokia/jolokia/issues/911" cla
 <div class="ulist">
 <ul>
 <li>
-<p>Jolokia&#8217;s <code>remote-jmx-adapter-2.6.5-javaagent.jar</code>
+<p>Jolokia&#8217;s <code>remote-jmx-adapter-2.7.0-javaagent.jar</code>
 must be on the classpath. See the <a href="/download.html">Download page</a> for the latest versions of this adapter jar.</p>
 </li>
 <li>
 <p>In addition, the Jolokia Kubernetes extension
-<code>jolokia-kubernetes-2.6.5-javaagent.jar</code>
+<code>jolokia-kubernetes-2.7.0-javaagent.jar</code>
 must be on the classpath. This can be also downloaded from the
 <a href="/download.html">Download page</a>.</p>
 </li>
@@ -2352,9 +2413,9 @@ You need to add the Jolokia connector client libraries when launching <code>jcon
 </div>
 <div class="listingblock">
 <div class="content">
-<pre>java -cp jolokia-agent-jvm-2.6.5-javaagent.jar:\
-jolokia-client-jmx-adapter-2.6.5-standalone.jar:\
-jolokia-client-kubernetes-2.6.5-standalone.jar \
+<pre>java -cp jolokia-agent-jvm-2.7.0-javaagent.jar:\
+jolokia-client-jmx-adapter-2.7.0-standalone.jar:\
+jolokia-client-kubernetes-2.7.0-standalone.jar \
 -Djconsole.showOutputViewer sun.tools.jconsole.JConsole</pre>
 </div>
 </div>
