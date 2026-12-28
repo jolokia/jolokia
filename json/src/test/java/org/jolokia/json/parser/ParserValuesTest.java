@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import org.jolokia.json.JSONArray;
+import org.jolokia.json.JSONObject;
 import org.testng.annotations.Test;
 
 import static org.testng.Assert.*;
@@ -49,6 +51,20 @@ public class ParserValuesTest {
             assertEquals(e.getColumn(), 8);
         } catch (IOException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    @Test
+    public void parseNullAsStructure() {
+        for (Class<?> clazz : new Class<?>[] { JSONObject.class, JSONArray.class }) {
+            try {
+                new JSONParser().parse("null", clazz);
+                fail("Should have thrown an exception");
+            } catch (IllegalArgumentException e) {
+                assertEquals(e.getMessage(), "Can't parse JSON data into " + clazz.getName() + " (got null)");
+            } catch (ParseException | IOException e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 

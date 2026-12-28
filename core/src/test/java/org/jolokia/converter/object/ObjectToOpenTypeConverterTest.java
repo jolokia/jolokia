@@ -275,6 +275,25 @@ public class ObjectToOpenTypeConverterTest {
         converter.convert(taj.getType(), "2");
     }
 
+    @Test(expectedExceptions = IllegalArgumentException.class,expectedExceptionsMessageRegExp = ".*into org\\.jolokia\\.json\\.JSONObject \\(got null\\).*")
+    public void jsonNullForCompositeType() throws OpenDataException {
+        CompositeTypeAndJson taj = new CompositeTypeAndJson(
+                STRING,"verein","FCN"
+        );
+        converter.convert(taj.getType(), "null");
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class,expectedExceptionsMessageRegExp = ".*into org\\.jolokia\\.json\\.JSONArray \\(got null\\).*")
+    public void jsonNullForArrayType() throws OpenDataException {
+        converter.convert(new ArrayType<>(1, INTEGER), "null");
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class,expectedExceptionsMessageRegExp = ".*into org\\.jolokia\\.json\\.JSONObject \\(got null\\).*")
+    public void jsonNullForTabularType() throws OpenDataException {
+        TabularType type = org.jolokia.converter.object.TabularDataConverter.createMXBeanTabularType(STRING, STRING);
+        converter.convert(type, "null");
+    }
+
     @Test
     public void tabularMXTypes() throws Exception {
         TabularType t1 = org.jolokia.converter.object.TabularDataConverter.createMXBeanTabularType(STRING, STRING);

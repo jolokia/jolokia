@@ -432,7 +432,8 @@ public class JSONParser {
         if (clazz.isInstance(result)) {
             return clazz.cast(result);
         }
-        throw new IllegalArgumentException("Can't parse JSON data into " + clazz.getName() + " (got " + result.getClass() + ")");
+        throw new IllegalArgumentException("Can't parse JSON data into " + clazz.getName()
+            + " (got " + (result == null ? "null" : result.getClass()) + ")");
     }
 
     /**
