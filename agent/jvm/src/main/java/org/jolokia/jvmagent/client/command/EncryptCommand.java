@@ -54,17 +54,23 @@ public class EncryptCommand extends AbstractBaseCommand {
 
     private String getPasswordFromConsoleOrStdin(OptionsAndArgs pOpts) {
         Console console = System.console();
+        String password;
         if (console != null) {
-            char[] password = console.readPassword(pOpts.isQuiet() ? "" : "Enter password : ");
-            return new String(password);
+            char[] chars = console.readPassword(pOpts.isQuiet() ? "" : "Enter password : ");
+            password = chars != null ? new String(chars) : null;
         } else {
             BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
             try {
-                return reader.readLine();
+                password = reader.readLine();
             } catch (IOException e) {
                 throw new IllegalArgumentException("Cannot read password from standard input: " + e);
             }
         }
+        if (password == null) {
+            // end of input before a password line, e.g. with stdin redirected from /dev/null
+            throw new IllegalArgumentException("No password given as argument or on standard input");
+        }
+        return password;
     }
 
 

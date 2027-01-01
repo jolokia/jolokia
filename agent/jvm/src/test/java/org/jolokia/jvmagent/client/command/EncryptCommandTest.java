@@ -2,14 +2,18 @@ package org.jolokia.jvmagent.client.command;
 
 import org.jolokia.jvmagent.client.util.OptionsAndArgs;
 import org.jolokia.server.core.util.JolokiaCipher;
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.expectThrows;
 
 /**
  * @author nevenr
@@ -45,6 +49,23 @@ public class EncryptCommandTest {
         JolokiaCipher jolokiaCipher = new JolokiaCipher(keyHolder);
         String decrypted = jolokiaCipher.decrypt(encrypted);
         assertEquals(decrypted,passwd);
+    }
+
+    @Test
+    public void testNoPasswordOnClosedStdin() {
+        if (System.console() != null) {
+            throw new SkipException("The password would be read from the console, not from System.in");
+        }
+        EncryptCommand ec = new EncryptCommand(new JCPPTest());
+        OptionsAndArgs oaa = new OptionsAndArgs(CommandDispatcher.getAvailableCommands(), "encrypt");
+        InputStream original = System.in;
+        System.setIn(new ByteArrayInputStream(new byte[0]));
+        try {
+            IllegalArgumentException exp = expectThrows(IllegalArgumentException.class, () -> ec.execute(oaa, null, null));
+            assertEquals(exp.getMessage(), "No password given as argument or on standard input");
+        } finally {
+            System.setIn(original);
+        }
     }
 
 }
