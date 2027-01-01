@@ -166,11 +166,16 @@ public class JolokiaCipher {
         public String getKey() {
             InputStream in = org.jolokia.core.util.ClassUtil.getResourceAsStream(JOLOKIA_CYPHER_PASSWORD_FILE);
             if (in != null) {
+                String password;
                 try (in) {
-                    return new BufferedReader(new InputStreamReader(in)).readLine();
+                    password = new BufferedReader(new InputStreamReader(in)).readLine();
                 } catch (IOException e) {
                     throw new IllegalStateException("Can not read password from " + JOLOKIA_CYPHER_PASSWORD_FILE + ": " + e.getMessage(), e);
                 }
+                if (password == null) {
+                    throw new IllegalStateException("No password found in " + JOLOKIA_CYPHER_PASSWORD_FILE + ", which is empty");
+                }
+                return password;
             } else {
                 return "`x%_rDL9T'&ENuyA{LPcc(UDv`NzzY6NZF\"F=rba-9Ftg,HJr.y@E;amfr>B4z<UqQg}2_4kq\\Y@6mNJEpwGx#CT;&?%%.$T_br`(&%3)2vC:5?3f9ptX?KR9kYQu2;#".substring(40, 72);
             }
